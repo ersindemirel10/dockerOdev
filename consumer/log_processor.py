@@ -12,6 +12,7 @@ from handlers.tc_kimlik_handler import TcKimlikHandler
 from handlers.kredi_karti_handler import KrediKartiHandler
 from handlers.telefon_handler import TelefonHandler
 from handlers.eposta_handler import EpostaHandler
+from handlers.role_enricher_handler import RoleEnricherHandler
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,12 @@ class LogProcessor:
     def _build_handler_chain(self) -> BaseLogHandler:
         """Chain of Responsibility zincirini kurar.
 
-        Zincir sirasi: TcKimlikHandler -> KrediKartiHandler -> TelefonHandler -> EpostaHandler
+        Zincir sirasi:
+            TcKimlikHandler -> KrediKartiHandler -> TelefonHandler -> EpostaHandler -> RoleEnricherHandler
+
+        Zincir akisi:
+            1. KVKK veri tipleri maskelenir (TC, KK, Telefon, E-posta)
+            2. En son RoleEnricherHandler log seviyesine gore rol isaretcisi ekler
 
         Returns:
             Zincirin baslangic handler'i (TcKimlikHandler).
@@ -53,8 +59,9 @@ class LogProcessor:
         kart_handler = KrediKartiHandler()
         tel_handler = TelefonHandler()
         eposta_handler = EpostaHandler()
+        role_handler = RoleEnricherHandler()
 
-        tc_handler.set_next(kart_handler).set_next(tel_handler).set_next(eposta_handler)
+        tc_handler.set_next(kart_handler).set_next(tel_handler).set_next(eposta_handler).set_next(role_handler)
         return tc_handler
 
     def attach(self, observer: LogObserver) -> None:

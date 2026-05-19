@@ -22,19 +22,54 @@ class LogObserver(ABC):
 
 
 class ConsoleObserver(LogObserver):
-    """Islenmis log satirini konsola yazdiran observer."""
+    """Islenmis log satirini konsola yazdiran observer.
+    
+    Konsol observer'i tum rolleri gosterir (filtreleme yapmaz).
+    """
 
     def update(self, log_line: str) -> None:
         """Islenmis log satirini konsola yazdirir.
+        
+        Rol isaretcilerini temizleyerek sadece log mesajini gosterir.
 
         Args:
-            log_line: Maskelenmis log satiri.
+            log_line: Maskelenmis ve rol isaretcisi eklenmis log satiri.
         """
-        print(f"[PROCESSED] {log_line}")
+        # Rol isaretcilerini temizle
+        clean_line = self._strip_role_markers(log_line)
+        print(f"[PROCESSED] {clean_line}")
+
+    @staticmethod
+    def _strip_role_markers(log_line: str) -> str:
+        """Log satirindaki rol isaretcilerini temizler.
+
+        Args:
+            log_line: Rol isaretcileri eklenmis log satiri.
+
+        Returns:
+            Rol isaretcilerinden arindirilmis temiz log satiri.
+        """
+        # SYS_YON: {~ ... ~}
+        if log_line.startswith('{~') and log_line.endswith('~}'):
+            return log_line[2:-2].strip()
+        # DEV: { ... }
+        elif log_line.startswith('{') and log_line.endswith('}'):
+            return log_line[1:-1].strip()
+        # GUV: < ... >
+        elif log_line.startswith('<') and log_line.endswith('>'):
+            return log_line[1:-1].strip()
+        return log_line
 
 
 class HtmlLogObserver(LogObserver):
-    """Islenmis log satirlarini HTML formatinda output/sys_admin/ altina yazar."""
+    """Islenmis log satirlarini HTML formatinda output/sys_admin/ altina yazar.
+
+    Yalnizca SYS_YON (``{~``) rol isaretcisi iceren loglari isler.
+    Rol isaretcilerini temizleyerek sadece log mesajini HTML'e ekler.
+    """
+
+    # Bu observer'in filtreleyecegi rol prefix'i
+    ROLE_PREFIX: str = '{~'
 
     def __init__(self, output_dir: str) -> None:
         """HtmlLogObserver baslatilir.
@@ -71,29 +106,43 @@ body { font-family: monospace; background: #1e1e1e; color: #d4d4d4; padding: 20p
 """)
 
     def update(self, log_line: str) -> None:
-        """HTML dosyasina yeni bir log satiri ekler.
+        """SYS_YON rolune ait loglari HTML dosyasina ekler.
 
         Args:
-            log_line: Maskelenmis log satiri.
+            log_line: Rol isaretcisi eklenmis maskelenmis log satiri.
         """
+        # Sadece SYS_YON ({~) rolune ait loglari isle
+        if not log_line.startswith(self.ROLE_PREFIX):
+            return
+
+        # Rol isaretcilerini temizle
+        clean_line = log_line[2:-2].strip()
+
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         css_class = "info"
-        if "[WARN]" in log_line:
+        if "[WARN]" in clean_line:
             css_class = "warn"
-        elif "[ERROR]" in log_line:
+        elif "[ERROR]" in clean_line:
             css_class = "error"
-        elif "[DEBUG]" in log_line:
+        elif "[DEBUG]" in clean_line:
             css_class = "debug"
 
         with open(self.output_file, 'a', encoding='utf-8') as f:
             f.write(f'<div class="log-entry {css_class}">'
                     f'<span class="timestamp">{timestamp}</span> - '
-                    f'{log_line}</div>\n')
+                    f'{clean_line}</div>\n')
             f.flush()
 
 
 class JsonLogObserver(LogObserver):
-    """Islenmis log satirlarini JSON formatinda output/dev/ altina yazar."""
+    """Islenmis log satirlarini JSON formatinda output/dev/ altina yazar.
+
+    Yalnizca DEV (``{ ``) rol isaretcisi iceren loglari isler.
+    Rol isaretcilerini temizleyerek sadece log mesajini JSON'a ekler.
+    """
+
+    # Bu observer'in filtreleyecegi rol prefix'i
+    ROLE_PREFIX: str = '{ '
 
     def __init__(self, output_dir: str) -> None:
         """JsonLogObserver baslatilir.
@@ -106,17 +155,24 @@ class JsonLogObserver(LogObserver):
         self.output_file: str = os.path.join(self.output_dir, 'logs.json')
 
     def update(self, log_line: str) -> None:
-        """JSON formatinda yeni bir log satiri ekler (her satir bir JSON objesi).
+        """DEV rolune ait loglari JSON formatinda ekler.
 
         Args:
-            log_line: Maskelenmis log satiri.
+            log_line: Rol isaretcisi eklenmis maskelenmis log satiri.
         """
+        # Sadece DEV ({ ) rolune ait loglari isle
+        if not log_line.startswith(self.ROLE_PREFIX):
+            return
+
+        # Rol isaretcilerini temizle
+        clean_line = log_line[1:-1].strip()
+
         import json
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         log_entry = {
             "timestamp": timestamp,
-            "message": log_line,
-            "level": self._extract_level(log_line),
+            "message": clean_line,
+            "level": self._extract_level(clean_line),
         }
         with open(self.output_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(log_entry, ensure_ascii=False) + '\n')
@@ -144,7 +200,14 @@ class JsonLogObserver(LogObserver):
 
 
 class CsvLogObserver(LogObserver):
-    """Islenmis log satirlarini CSV formatinda output/guvenlik/ altina yazar."""
+    """Islenmis log satirlarini CSV formatinda output/guvenlik/ altina yazar.
+
+    Yalnizca GUV (``< ``) rol isaretcisi iceren loglari isler.
+    Rol isaretcilerini temizleyerek sadece log mesajini CSV'ye ekler.
+    """
+
+    # Bu observer'in filtreleyecegi rol prefix'i
+    ROLE_PREFIX: str = '< '
 
     def __init__(self, output_dir: str) -> None:
         """CsvLogObserver baslatilir.
@@ -163,15 +226,22 @@ class CsvLogObserver(LogObserver):
             f.write("timestamp,level,message\n")
 
     def update(self, log_line: str) -> None:
-        """CSV formatinda yeni bir log satiri ekler.
+        """GUV rolune ait loglari CSV formatinda ekler.
 
         Args:
-            log_line: Maskelenmis log satiri.
+            log_line: Rol isaretcisi eklenmis maskelenmis log satiri.
         """
+        # Sadece GUV (< ) rolune ait loglari isle
+        if not log_line.startswith(self.ROLE_PREFIX):
+            return
+
+        # Rol isaretcilerini temizle
+        clean_line = log_line[1:-1].strip()
+
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        level = self._extract_level(log_line)
+        level = self._extract_level(clean_line)
         # CSV enjeksiyonuna karsi mesaji quote icine al
-        safe_message = log_line.replace('"', '""')
+        safe_message = clean_line.replace('"', '""')
         with open(self.output_file, 'a', encoding='utf-8') as f:
             f.write(f'"{timestamp}","{level}","{safe_message}"\n')
             f.flush()
@@ -199,7 +269,11 @@ class CsvLogObserver(LogObserver):
 
 class MetricsObserver(LogObserver):
     """Islenmis log satirlarindan satir bazli performans metrikleri toplar
-    ve output/metrics/ altina yazar."""
+    ve output/metrics/ altina yazar.
+
+    MetricsObserver tum rolleri sayar (filtreleme yapmaz).
+    Rol isaretcilerini temizleyerek sayim yapar.
+    """
 
     def __init__(self, output_dir: str) -> None:
         """MetricsObserver baslatilir.
@@ -212,13 +286,39 @@ class MetricsObserver(LogObserver):
         self.metrics_file: str = os.path.join(self.output_dir, 'metrics.txt')
         self._counts: dict = {"INFO": 0, "WARN": 0, "ERROR": 0, "DEBUG": 0, "UNKNOWN": 0}
 
+    def _clean_log_line(self, log_line: str) -> str:
+        """Log satirindaki rol isaretcilerini temizler.
+
+        Args:
+            log_line: Rol isaretcileri eklenmis log satiri.
+
+        Returns:
+            Rol isaretcilerinden arindirilmis temiz log satiri.
+        """
+        # SYS_YON: {~ ... ~}
+        if log_line.startswith('{~') and log_line.endswith('~}'):
+            return log_line[2:-2].strip()
+        # DEV: { ... }
+        elif log_line.startswith('{') and log_line.endswith('}'):
+            return log_line[1:-1].strip()
+        # GUV: < ... >
+        elif log_line.startswith('<') and log_line.endswith('>'):
+            return log_line[1:-1].strip()
+        return log_line
+
     def update(self, log_line: str) -> None:
         """Log satirini isler ve metrikleri gunceller.
 
+        Tum rollerden gelen loglari sayar (filtreleme yapmaz).
+        Rol isaretcilerini temizleyerek sayim yapar.
+
         Args:
-            log_line: Maskelenmis log satiri.
+            log_line: Rol isaretcisi eklenmis maskelenmis log satiri.
         """
-        level = self._extract_level(log_line)
+        # Rol isaretcilerini temizle
+        clean_line = self._clean_log_line(log_line)
+
+        level = self._extract_level(clean_line)
         self._counts[level] += 1
 
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

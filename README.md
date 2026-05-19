@@ -172,7 +172,8 @@ dockerOdev/
 │       ├── tc_kimlik_handler.py      # TC Kimlik No maskeleme (1. halka)
 │       ├── kredi_karti_handler.py    # Kredi Kartı maskeleme (2. halka)
 │       ├── telefon_handler.py        # Telefon maskeleme (3. halka)
-│       └── eposta_handler.py         # E-posta maskeleme (4. halka - son)
+│       ├── eposta_handler.py         # E-posta maskeleme (4. halka)
+│       └── role_enricher_handler.py  # Rol bazlı zenginleştirme (5. halka - son)
 │
 ├── shared/                           # Paylaşımlı arayüz tanımları ve log dizini
 │   ├── .gitkeep                      # Git izleme dosyası
@@ -282,6 +283,7 @@ Her şablondaki `{tc}`, `{kart}`, `{telefon}`, `{eposta}` placeholder'ları `gen
 |-------|----------|
 | [`consumer/log_processor.py`](consumer/log_processor.py) | LogProcessor sınıfı (Subject), `_build_handler_chain()`, `process_line()`, `read_queue()`, `run()` |
 | [`consumer/observer.py`](consumer/observer.py) | LogObserver (ABC), ConsoleObserver, HtmlLogObserver, JsonLogObserver, CsvLogObserver, MetricsObserver |
+| [`consumer/handlers/role_enricher_handler.py`](consumer/handlers/role_enricher_handler.py) | RoleEnricherHandler — zincirin son halkası, log seviyesine göre rol işaretçisi ekler |
 
 #### Observer Yapısı
 
@@ -330,15 +332,25 @@ class MetricsObserver(LogObserver):
 
 Observer'lar, [`LogProcessor.run()`](consumer/log_processor.py:129) ana döngüsünde her `process_line()` çağrısı sonrası `notify()` ile tetiklenir. Böylece aynı maskelenmiş log satırı hem konsola, hem HTML dosyasına, hem JSON dosyasına, hem CSV dosyasına, hem de metrik raporuna eşzamanlı yazılır.
 
+**Rol Bazlı Filtreleme:** Handler zincirinin son halkası olan [`RoleEnricherHandler`](consumer/handlers/role_enricher_handler.py), her log satırına seviyesine göre bir rol işaretçisi ekler (SYS_YON `{~`, DEV `{ `, GÜV `< `). Observer'lar, yalnızca kendi rollerine ait işaretçiyi taşıyan logları işler:
+
+| Observer | Filtrelediği Rol | Prefix |
+|----------|-----------------|--------|
+| `HtmlLogObserver` | **SYS_YON** (`[DEBUG]`) | `{~` |
+| `JsonLogObserver` | **DEV** (`[INFO]`) | `{ ` |
+| `CsvLogObserver` | **GÜV** (`[WARN]`, `[ERROR]`) | `< ` |
+| `ConsoleObserver` | Tüm roller (filtreleme yapmaz) | — |
+| `MetricsObserver` | Tüm roller (filtreleme yapmaz) | — |
+
 ##### Observer'ların Çıktı Dosyaları
 
 | Observer | Çıktı Dizini | Çıktı Dosyası | Format |
 |----------|--------------|---------------|--------|
 | `ConsoleObserver` | — (stdout) | Konsol | Düz metin `[PROCESSED]` prefixli |
-| `HtmlLogObserver` | `output/sys_admin/` | `logs.html` | HTML (stil eklenmiş tablo) |
-| `JsonLogObserver` | `output/dev/` | `logs.json` | JSON Lines (her satır bir JSON objesi) |
-| `CsvLogObserver` | `output/guvenlik/` | `logs.csv` | CSV (timestamp, level, message) |
-| `MetricsObserver` | `output/metrics/` | `metrics.txt` | Düz metin rapor (sayım ve oranlar) |
+| `HtmlLogObserver` | `output/sys_admin/` | `logs.html` | HTML (stil eklenmiş tablo) — yalnızca SYS_YON |
+| `JsonLogObserver` | `output/dev/` | `logs.json` | JSON Lines — yalnızca DEV |
+| `CsvLogObserver` | `output/guvenlik/` | `logs.csv` | CSV (timestamp, level, message) — yalnızca GÜV |
+| `MetricsObserver` | `output/metrics/` | `metrics.txt` | Düz metin rapor (sayım ve oranlar) — tüm roller |
 
 #### Kuyruk Yönetimi
 
@@ -353,16 +365,26 @@ Observer'lar, [`LogProcessor.run()`](consumer/log_processor.py:129) ana döngüs
 
 ---
 
-### 5.3 Handler'lar (Maskeleme Zinciri)
+### 5.3 Handler'lar (Maskeleme + Zenginleştirme Zinciri)
 
-Handler'lar, Chain of Responsibility tasarım deseni ile organize edilmiştir. Her handler belirli bir veri tipini regex ile tespit eder ve maskeler.
+Handler'lar, Chain of Responsibility tasarım deseni ile organize edilmiştir. Her handler belirli bir veri tipini regex ile tespit eder ve maskeler. Zincirin son halkası olan `RoleEnricherHandler`, maskelenmiş log satırına seviyesine göre rol işaretçisi ekler.
 
-| Sıra | Handler | Regex Pattern | Maske | Dosya |
-|:----:|---------|--------------|-------|-------|
-| 1. | **TcKimlikHandler** | `\b[1-9]{1}[0-9]{10}\b` | `[TC_KIMLIK_MASKED]` | [`tc_kimlik_handler.py`](consumer/handlers/tc_kimlik_handler.py) |
-| 2. | **KrediKartiHandler** | `\b(?:\d[ -]*?){13,16}\b` | `[KREDI_KARTI_MASKED]` | [`kredi_karti_handler.py`](consumer/handlers/kredi_karti_handler.py) |
-| 3. | **TelefonHandler** | `\b0[5-7]\d{2}\s?\d{3}\s?\d{2}\s?\d{2}\b` | `[TELEFON_MASKED]` | [`telefon_handler.py`](consumer/handlers/telefon_handler.py) |
-| 4. | **EpostaHandler** | `\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b` | `[EPOSTA_MASKED]` | [`eposta_handler.py`](consumer/handlers/eposta_handler.py) |
+| Sıra | Handler | İşlevi | Dosya |
+|:----:|---------|--------|-------|
+| 1. | **TcKimlikHandler** | TC Kimlik No maskeleme (`\b[1-9]{1}[0-9]{10}\b` → `[TC_KIMLIK_MASKED]`) | [`tc_kimlik_handler.py`](consumer/handlers/tc_kimlik_handler.py) |
+| 2. | **KrediKartiHandler** | Kredi Kartı maskeleme (`\b(?:\d[ -]*?){13,16}\b` → `[KREDI_KARTI_MASKED]`) | [`kredi_karti_handler.py`](consumer/handlers/kredi_karti_handler.py) |
+| 3. | **TelefonHandler** | Telefon maskeleme (`\b0[5-7]\d{2}\s?...` → `[TELEFON_MASKED]`) | [`telefon_handler.py`](consumer/handlers/telefon_handler.py) |
+| 4. | **EpostaHandler** | E-posta maskeleme (`\b[A-Za-z0-9._%+-]+@...` → `[EPOSTA_MASKED]`) | [`eposta_handler.py`](consumer/handlers/eposta_handler.py) |
+| 5. | **RoleEnricherHandler** | Rol bazlı zenginleştirme (seviyeye göre işaretçi ekleme) | [`role_enricher_handler.py`](consumer/handlers/role_enricher_handler.py) |
+
+#### Rol İşaretçi Atama Mantığı
+
+| Log Seviyesi | Rol | Prefix | Suffix | Çıktı Formatı | Observer |
+|:------------:|:---:|:------:|:------:|:-------------:|----------|
+| `[DEBUG]` | **SYS_YON** (Sistem Yönetimi) | `{~` | `~}` | HTML | `HtmlLogObserver` |
+| `[INFO]` | **DEV** (Geliştirici) | `{ ` | `}` | JSON | `JsonLogObserver` |
+| `[WARN]` | **GÜV** (Güvenlik) | `< ` | `>` | CSV | `CsvLogObserver` |
+| `[ERROR]` | **GÜV** (Güvenlik) | `< ` | `>` | CSV | `CsvLogObserver` |
 
 #### Zincir İşleyişi
 
@@ -370,32 +392,38 @@ Handler'lar, Chain of Responsibility tasarım deseni ile organize edilmiştir. H
 Gelen ham log satırı
        │
        ▼
-┌─────────────────────────────┐
-│ TcKimlikHandler             │
-│ regex: \b[1-9]{1}[0-9]{10}\b│  TC bulursa → maskeler, zincire iletir
-│ maske: [TC_KIMLIK_MASKED]   │  bulamazsa → olduğu gibi zincire iletir
-└──────────┬──────────────────┘
+┌─────────────────────────────────┐
+│ TcKimlikHandler                 │
+│ TC bulursa → [TC_KIMLIK_MASKED] │  zincire iletir
+└──────────┬──────────────────────┘
            ▼
-┌─────────────────────────────┐
-│ KrediKartiHandler           │
-│ regex: \b(?:\d[ -]*?){13,16}│  KK bulursa → maskeler, zincire iletir
-│ maske: [KREDI_KARTI_MASKED] │
-└──────────┬──────────────────┘
+┌──────────────────────────────────┐
+│ KrediKartiHandler                │
+│ KK bulursa → [KREDI_KARTI_MASKED]│  zincire iletir
+└──────────┬───────────────────────┘
            ▼
-┌─────────────────────────────┐
-│ TelefonHandler              │
-│ regex: \b0[5-7]\d{2}\s?...  │  Telefon bulursa → maskeler, zincire iletir
-│ maske: [TELEFON_MASKED]     │
-└──────────┬──────────────────┘
+┌─────────────────────────────────┐
+│ TelefonHandler                  │
+│ Tel bulursa → [TELEFON_MASKED]  │  zincire iletir
+└──────────┬──────────────────────┘
            ▼
-┌─────────────────────────────┐
-│ EpostaHandler               │
-│ regex: \b[A-Za-z0-9._%+-]+  │  E-posta bulursa → maskeler
-│        @[A-Za-z0-9.-]+...   │  (son halka, _handle_next olduğu gibi döner)
-│ maske: [EPOSTA_MASKED]      │
-└──────────┬──────────────────┘
+┌─────────────────────────────────┐
+│ EpostaHandler                   │
+│ E-posta bulursa → [EPOSTA_MASKED]│  zincire iletir
+└──────────┬──────────────────────┘
            ▼
-    Maskelenmiş log satırı
+┌──────────────────────────────────────────────────┐
+│ RoleEnricherHandler (Zenginleştirme)             │
+│                                                  │
+│  [DEBUG] → SYS_YON → {~ ... ~} → HtmlLogObserver│
+│  [INFO]  → DEV     → { ... }   → JsonLogObserver│
+│  [WARN]  → GÜV     → < ... >   → CsvLogObserver │
+│  [ERROR] → GÜV     → < ... >   → CsvLogObserver │
+└──────────┬───────────────────────────────────────┘
+           ▼
+    Rol işaretçileri eklenmiş, zenginleştirilmiş log satırı
+    → notify() tüm observer'lara bildirir
+    → Her observer kendi rolüne ait logu filtreleyip çıktıya yazar
 ```
 
 #### BaseLogHandler Soyut Sınıfı
@@ -868,13 +896,13 @@ Proje, temel işlevleri tamamlanmış ve çalışır durumdadır:
 - ✅ HTML/JSON/CSV Çıktı Formatları — `HtmlLogObserver`, `JsonLogObserver`, `CsvLogObserver` ile implemente edildi
 - ✅ Strategy Pattern Implementasyonu — Observer'lar içinde format stratejileri ile etkin
 - ✅ Metrik Toplama — `MetricsObserver` ile implemente edildi (seviye bazında sayım)
+- ✅ **Rol Bazlı Zenginleştirme** — [`RoleEnricherHandler`](consumer/handlers/role_enricher_handler.py) ile log seviyesine göre (`[DEBUG]`→SYS_YON, `[INFO]`→DEV, `[WARN]`/`[ERROR]`→GÜV) rol işaretçileri eklenir. Observer'lar yalnızca kendi rollerine ait logları çıktıya yazar (rol bazlı filtreleme).
 - ✅ Docker Compose ile çalıştırma
 
 ### Henüz İmplemente Edilmemiş Özellikler
 
 | Özellik | Açıklama | Planlanan Durum |
 |---------|----------|-----------------|
-| **Rol Bazlı Zenginleştirme** | Log satırlarına `SYS YÖN {~...~}`, `DEV {...}`, `GÜV <...>}` formatında rol etiketleri eklenmesi | Gelecek sürüm |
 | **Anahtar Kelime Etiketleme** | Log içeriğindeki belirli anahtar kelimelere göre otomatik etiketleme | Gelecek sürüm |
 | **Gürültü Filtresi (Noise Filter)** | Gereksiz/siklet log satırlarının filtrelenmesi | Gelecek sürüm |
 | **Stres Testi Scripti** | Yüksek hacimli log üretimi için test scripti | Gelecek sürüm |
