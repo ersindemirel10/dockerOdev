@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  producer:
+    build:
+      context: .
+      dockerfile: producer/Dockerfile
+    container_name: log_producer
+    volumes:
+      - shared_logs:/shared/logs
+    environment:
+      - LOG_DIR=/shared/logs
+      - LOG_FILE=raw_logs.jsonl
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    networks:
+      - log_network
+
+  consumer:
+    build:
+      context: .
+      dockerfile: consumer/Dockerfile
+    container_name: log_consumer
+    volumes:
+      - shared_logs:/shared/logs
+    environment:
+      - LOG_DIR=/shared/logs
+      - QUEUE_FILE=/shared/logs/log_queue.txt
+      - OUTPUT_DIR=/shared/logs/output
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - producer
+    restart: unless-stopped
+    networks:
+      - log_network
+
+volumes:
+  shared_logs:
+    driver: local
+
+networks:
+  log_network:
+    driver: bridge
