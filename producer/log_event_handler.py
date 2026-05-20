@@ -52,7 +52,7 @@ class LogEventHandler(FileSystemEventHandler):
 
         Yalnızca:
         - Dizin değişikliği olmayan (``event.is_directory = False``)
-        - ``.log`` uzantılı dosyalar (``event.src_path.endswith('.log')``)
+        - ``.jsonl`` uzantılı dosyalar (``event.src_path.endswith('.jsonl')``)
 
         için işlem yapar. Log dosyasındaki yeni satırları okuyup
         kuyruk dosyasına ekler (append).
@@ -68,7 +68,7 @@ class LogEventHandler(FileSystemEventHandler):
             return
 
         # ------------------------------------------------------------------
-        # Filtre 2: Sadece .log uzantılı dosyaları işle
+        # Filtre 2: Sadece .jsonl uzantılı dosyaları işle
         # ------------------------------------------------------------------
         src_path: str = event.src_path
         if not src_path.endswith('.jsonl'):

@@ -19,7 +19,7 @@ import logging
 import threading
 from typing import Tuple
 
-from watchdog.observers import Observer
+from watchdog.observers.polling import PollingObserver
 
 from data_templates import generate_log_line
 from log_event_handler import LogEventHandler
@@ -110,7 +110,7 @@ def setup_observer(
     log_dir: str,
     log_file_path: str,
     queue_file_path: str,
-) -> Observer:
+) -> PollingObserver:
     """
     Watchdog Observer kurar ve log dizinini izlemeye başlar.
 
@@ -145,7 +145,7 @@ def setup_observer(
             initial_size,
         )
 
-    observer: Observer = Observer()
+    observer: PollingObserver = PollingObserver()
     observer.schedule(
         event_handler,
         path=log_dir,
@@ -185,7 +185,7 @@ def main() -> None:
     # ------------------------------------------------------------------
     # 3. Watchdog Observer'ı kur
     # ------------------------------------------------------------------
-    observer: Observer = setup_observer(log_dir, log_file_path, queue_file_path)
+    observer: PollingObserver = setup_observer(log_dir, log_file_path, queue_file_path)
 
     # ------------------------------------------------------------------
     # 4. Observer'ı başlat ve sonsuza kadar bekle

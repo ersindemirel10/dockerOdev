@@ -1,0 +1,58 @@
+{"timestamp": "2026-05-20 10:10:51", "message": "[2026-05-20 10:10:51] [INFO] Fatura kesildi. TC: [TC_KIMLIK_MASKED], Kart: [KREDI_KARTI_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:10:55", "message": "[2026-05-20 10:10:55] [INFO] SMS doğrulama kodu gönderildi: [TELEFON_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:11:06", "message": "[2026-05-20 10:11:06] [INFO] SMS doğrulama kodu gönderildi: [TELEFON_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:11:09", "message": "[2026-05-20 10:11:08] [INFO] Hesap oluşturuldu. TC Kimlik: [TC_KIMLIK_MASKED], Telefon: [TELEFON_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:11:14", "message": "[2026-05-20 10:11:13] [INFO] SMS doğrulama kodu gönderildi: [TELEFON_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:11:19", "message": "[2026-05-20 10:11:19] [INFO] SMS doğrulama kodu gönderildi: [TELEFON_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:11:24", "message": "[2026-05-20 10:11:23] [INFO] Şifre sıfırlama bağlantısı gönderildi: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:11:26", "message": "[2026-05-20 10:11:26] [INFO] Şifre sıfırlama bağlantısı gönderildi: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:11:30", "message": "[2026-05-20 10:11:30] [INFO] Hesap oluşturuldu. TC Kimlik: [TC_KIMLIK_MASKED], Telefon: [TELEFON_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:11:34", "message": "[2026-05-20 10:11:34] [INFO] Yeni sipariş oluşturuldu. İletişim: [TELEFON_MASKED], [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:11:41", "message": "[2026-05-20 10:11:41] [INFO] Profil güncellendi. TC: [TC_KIMLIK_MASKED], Yeni e-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:11:51", "message": "[2026-05-20 10:11:50] [INFO] Yeni sipariş oluşturuldu. İletişim: [TELEFON_MASKED], [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:11:55", "message": "[2026-05-20 10:11:55] [INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:12:13", "message": "[2026-05-20 10:12:12] [INFO] Profil güncellendi. TC: [TC_KIMLIK_MASKED], Yeni e-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:12:26", "message": "[2026-05-20 10:12:26] [INFO] Şifre sıfırlama bağlantısı gönderildi: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:12:39", "message": "[2026-05-20 10:12:38] [INFO] Hesap oluşturuldu. TC Kimlik: [TC_KIMLIK_MASKED], Telefon: [TELEFON_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:12:42", "message": "[2026-05-20 10:12:40] [INFO] Fatura kesildi. TC: [TC_KIMLIK_MASKED], Kart: [KREDI_KARTI_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:12:46", "message": "[2026-05-20 10:12:45] [INFO] SMS doğrulama kodu gönderildi: [TELEFON_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:12:51", "message": "[2026-05-20 10:12:49] [INFO] Yeni sipariş oluşturuldu. İletişim: [TELEFON_MASKED], [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:12:57", "message": "[2026-05-20 10:12:56] [INFO] Profil güncellendi. TC: [TC_KIMLIK_MASKED], Yeni e-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:13:07", "message": "[2026-05-20 10:13:06] [INFO] Yeni sipariş oluşturuldu. İletişim: [TELEFON_MASKED], [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:13:12", "message": "[2026-05-20 10:13:10] [INFO] Yeni sipariş oluşturuldu. İletişim: [TELEFON_MASKED], [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:13:33", "message": "[2026-05-20 10:13:32] [INFO] Fatura kesildi. TC: [TC_KIMLIK_MASKED], Kart: [KREDI_KARTI_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:13:41", "message": "[2026-05-20 10:13:40] [INFO] Hesap oluşturuldu. TC Kimlik: [TC_KIMLIK_MASKED], Telefon: [TELEFON_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:13:48", "message": "[2026-05-20 10:13:47] [INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:13:52", "message": "[2026-05-20 10:13:51] [INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:13:57", "message": "[2026-05-20 10:13:56] [INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:14:04", "message": "[2026-05-20 10:14:03] [INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:14:11", "message": "[2026-05-20 10:14:11] [INFO] Hesap oluşturuldu. TC Kimlik: [TC_KIMLIK_MASKED], Telefon: [TELEFON_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:14:15", "message": "[2026-05-20 10:14:15] [INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:14:34", "message": "[2026-05-20 10:14:33] [INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:14:47", "message": "[2026-05-20 10:14:46] [INFO] Şifre sıfırlama bağlantısı gönderildi: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:14:50", "message": "[2026-05-20 10:14:49] [INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:15:03", "message": "[2026-05-20 10:15:03] [INFO] Yeni sipariş oluşturuldu. İletişim: [TELEFON_MASKED], [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:15:13", "message": "[2026-05-20 10:15:13] [INFO] Hesap oluşturuldu. TC Kimlik: [TC_KIMLIK_MASKED], Telefon: [TELEFON_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:15:17", "message": "[2026-05-20 10:15:17] [INFO] Şifre sıfırlama bağlantısı gönderildi: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:15:22", "message": "[2026-05-20 10:15:21] [INFO] Yeni sipariş oluşturuldu. İletişim: [TELEFON_MASKED], [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:15:25", "message": "[2026-05-20 10:15:25] [INFO] Profil güncellendi. TC: [TC_KIMLIK_MASKED], Yeni e-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:15:28", "message": "[2026-05-20 10:15:28] [INFO] Fatura kesildi. TC: [TC_KIMLIK_MASKED], Kart: [KREDI_KARTI_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:15:49", "message": "[2026-05-20 10:15:48] [INFO] Şifre sıfırlama bağlantısı gönderildi: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:15:54", "message": "[2026-05-20 10:15:53] [INFO] Fatura kesildi. TC: [TC_KIMLIK_MASKED], Kart: [KREDI_KARTI_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:15:59", "message": "[2026-05-20 10:15:57] [INFO] Şifre sıfırlama bağlantısı gönderildi: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:16:06", "message": "[2026-05-20 10:16:04] [INFO] Hesap oluşturuldu. TC Kimlik: [TC_KIMLIK_MASKED], Telefon: [TELEFON_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:16:13", "message": "[2026-05-20 10:16:12] [INFO] Profil güncellendi. TC: [TC_KIMLIK_MASKED], Yeni e-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:16:18", "message": "[2026-05-20 10:16:17] [INFO] Şifre sıfırlama bağlantısı gönderildi: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:16:22", "message": "[2026-05-20 10:16:21] [INFO] Yeni sipariş oluşturuldu. İletişim: [TELEFON_MASKED], [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:16:27", "message": "[2026-05-20 10:16:26] [INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:16:35", "message": "[2026-05-20 10:16:33] [INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:16:37", "message": "[2026-05-20 10:16:36] [INFO] Profil güncellendi. TC: [TC_KIMLIK_MASKED], Yeni e-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:16:48", "message": "[2026-05-20 10:16:47] [INFO] Hesap oluşturuldu. TC Kimlik: [TC_KIMLIK_MASKED], Telefon: [TELEFON_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:17:01", "message": "[2026-05-20 10:17:00] [INFO] Profil güncellendi. TC: [TC_KIMLIK_MASKED], Yeni e-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:17:04", "message": "[2026-05-20 10:17:03] [INFO] Fatura kesildi. TC: [TC_KIMLIK_MASKED], Kart: [KREDI_KARTI_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:17:14", "message": "[2026-05-20 10:17:13] [INFO] Şifre sıfırlama bağlantısı gönderildi: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:17:23", "message": "[2026-05-20 10:17:22] [INFO] Fatura kesildi. TC: [TC_KIMLIK_MASKED], Kart: [KREDI_KARTI_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:17:29", "message": "[2026-05-20 10:17:28] [INFO] Şifre sıfırlama bağlantısı gönderildi: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:17:44", "message": "[2026-05-20 10:17:43] [INFO] Hesap oluşturuldu. TC Kimlik: [TC_KIMLIK_MASKED], Telefon: [TELEFON_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:17:51", "message": "[2026-05-20 10:17:50] [INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
+{"timestamp": "2026-05-20 10:17:54", "message": "[2026-05-20 10:17:53] [INFO] Şifre sıfırlama bağlantısı gönderildi: [EPOSTA_MASKED]", "level": "INFO"}

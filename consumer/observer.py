@@ -29,15 +29,14 @@ class ConsoleObserver(LogObserver):
 
     def update(self, log_line: str) -> None:
         """Islenmis log satirini konsola yazdirir.
-        
-        Rol isaretcilerini temizleyerek sadece log mesajini gosterir.
+
+        Rol isaretcileriyle birlikte (ham) enriched log satirini gosterir.
 
         Args:
             log_line: Maskelenmis ve rol isaretcisi eklenmis log satiri.
         """
-        # Rol isaretcilerini temizle
-        clean_line = self._strip_role_markers(log_line)
-        print(f"[PROCESSED] {clean_line}")
+        # Rol isaretcileriyle birlikte enriched satiri yazdir
+        print(f"[PROCESSED] {log_line}")
 
     @staticmethod
     def _strip_role_markers(log_line: str) -> str:

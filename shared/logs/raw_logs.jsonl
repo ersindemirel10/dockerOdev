@@ -1,0 +1,129 @@
+[2026-05-20 10:10:45] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 86296252446
+[2026-05-20 10:10:48] [WARN] Ödeme hatası! Kart no: 6369 9183 9227 0188, Telefon: 0572 997 21 10
+[2026-05-20 10:10:51] [INFO] Fatura kesildi. TC: 20929100646, Kart: 0006-6512-4878-1490
+[2026-05-20 10:10:55] [INFO] SMS doğrulama kodu gönderildi: 0573 008 68 34
+[2026-05-20 10:10:57] [WARN] Şüpheli işlem tespit edildi. Kart: 9991-0205-5244-9567, Kullanıcı TC: 34152033362
+[2026-05-20 10:10:59] [WARN] Ödeme hatası! Kart no: 7313-2576-0782-6776, Telefon: 0571 829 34 79
+[2026-05-20 10:11:02] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 54179817181
+[2026-05-20 10:11:06] [INFO] SMS doğrulama kodu gönderildi: 0562 892 64 06
+[2026-05-20 10:11:08] [INFO] Hesap oluşturuldu. TC Kimlik: 87473534624, Telefon: 0567 410 29 78, E-posta: burakozkan@hotmail.com
+[2026-05-20 10:11:13] [INFO] SMS doğrulama kodu gönderildi: 0561 586 06 69
+[2026-05-20 10:11:16] [ERROR] Doğrulama başarısız. TC: 75125491887 ile e-posta: mustafa-koc@outlook.com eşleşmiyor
+[2026-05-20 10:11:19] [INFO] SMS doğrulama kodu gönderildi: 0567 594 39 11
+[2026-05-20 10:11:23] [INFO] Şifre sıfırlama bağlantısı gönderildi: asli.yildiz@hotmail.com
+[2026-05-20 10:11:26] [INFO] Şifre sıfırlama bağlantısı gönderildi: serkanacikgoz@example.com
+[2026-05-20 10:11:30] [INFO] Hesap oluşturuldu. TC Kimlik: 16679457730, Telefon: 0569 955 96 09, E-posta: tolga-sen@mail.com
+[2026-05-20 10:11:34] [INFO] Yeni sipariş oluşturuldu. İletişim: 0548 555 20 43, kaan-sahin@protonmail.com
+[2026-05-20 10:11:36] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 56277265645
+[2026-05-20 10:11:41] [INFO] Profil güncellendi. TC: 80473315947, Yeni e-posta: mustafa.kurt@gmail.com
+[2026-05-20 10:11:43] [WARN] Şüpheli işlem tespit edildi. Kart: 8207 8930 9745 4854, Kullanıcı TC: 27296348636
+[2026-05-20 10:11:47] [DEBUG] Session oluşturuldu. Kullanıcı: 90820630856, Kart son 4 hane: 4996-9720-4482-3781
+[2026-05-20 10:11:50] [INFO] Yeni sipariş oluşturuldu. İletişim: 0546 454 43 31, burak.dogru@hotmail.com
+[2026-05-20 10:11:55] [INFO] Kullanıcı girişi başarılı. TC: 76370050542, E-posta: mehmetyilmaz@hotmail.com
+[2026-05-20 10:11:58] [WARN] Başarısız giriş denemesi. E-posta: zeynep.ozturk@example.com, TC: 70367797091
+[2026-05-20 10:12:01] [WARN] Başarısız giriş denemesi. E-posta: gokhan.kurt@example.com, TC: 49923843664
+[2026-05-20 10:12:04] [WARN] Başarısız giriş denemesi. E-posta: mehmet.celik@gmail.com, TC: 48631649684
+[2026-05-20 10:12:08] [WARN] Şüpheli işlem tespit edildi. Kart: 7772-0609-5038-9343, Kullanıcı TC: 42452464506
+[2026-05-20 10:12:12] [INFO] Profil güncellendi. TC: 44062195576, Yeni e-posta: damla.demir@gmail.com
+[2026-05-20 10:12:14] [DEBUG] Session oluşturuldu. Kullanıcı: 31565235259, Kart son 4 hane: 0079-8551-4623-4798
+[2026-05-20 10:12:18] [WARN] Ödeme hatası! Kart no: 2413 4854 9243 2050, Telefon: 0579 143 25 23
+[2026-05-20 10:12:22] [ERROR] Ödeme gateway timeout. Kart: 4216 4118 0217 7023, Müşteri: 0566 766 53 87
+[2026-05-20 10:12:26] [INFO] Şifre sıfırlama bağlantısı gönderildi: ayseguven@hotmail.com
+[2026-05-20 10:12:29] [WARN] Şüpheli işlem tespit edildi. Kart: 2545 4778 3928 1251, Kullanıcı TC: 30219211354
+[2026-05-20 10:12:31] [WARN] Ödeme hatası! Kart no: 8997 0373 6995 1643, Telefon: 0571 480 08 11
+[2026-05-20 10:12:35] [WARN] Başarısız giriş denemesi. E-posta: selin.demir@gmail.com, TC: 47363642561
+[2026-05-20 10:12:38] [INFO] Hesap oluşturuldu. TC Kimlik: 36096622736, Telefon: 0549 367 15 98, E-posta: kaan.yildiz@protonmail.com
+[2026-05-20 10:12:40] [INFO] Fatura kesildi. TC: 84630868093, Kart: 6847 9420 1215 1164
+[2026-05-20 10:12:45] [INFO] SMS doğrulama kodu gönderildi: 0572 072 16 31
+[2026-05-20 10:12:49] [INFO] Yeni sipariş oluşturuldu. İletişim: 0551 026 11 27, pinarkaya@hotmail.com
+[2026-05-20 10:12:51] [WARN] Ödeme hatası! Kart no: 1053-7269-5745-9401, Telefon: 0575 307 97 69
+[2026-05-20 10:12:56] [INFO] Profil güncellendi. TC: 18277778853, Yeni e-posta: can-sahin@hotmail.com
+[2026-05-20 10:13:00] [DEBUG] Session oluşturuldu. Kullanıcı: 96703952591, Kart son 4 hane: 2525-4266-7360-4059
+[2026-05-20 10:13:02] [DEBUG] Session oluşturuldu. Kullanıcı: 40848794436, Kart son 4 hane: 1587-4581-6792-9994
+[2026-05-20 10:13:06] [INFO] Yeni sipariş oluşturuldu. İletişim: 0536 606 58 26, gokhandemir@yandex.com
+[2026-05-20 10:13:10] [INFO] Yeni sipariş oluşturuldu. İletişim: 0545 072 60 43, zeynepacikgoz@yahoo.com
+[2026-05-20 10:13:14] [ERROR] Doğrulama başarısız. TC: 39114863329 ile e-posta: selin.sahin@yandex.com eşleşmiyor
+[2026-05-20 10:13:18] [ERROR] Doğrulama başarısız. TC: 44918283023 ile e-posta: can-polat@outlook.com eşleşmiyor
+[2026-05-20 10:13:22] [DEBUG] API çağrısı yapıldı. Kullanıcı: 86616944591
+[2026-05-20 10:13:25] [WARN] Ödeme hatası! Kart no: 9873 9638 4172 3824, Telefon: 0554 034 73 56
+[2026-05-20 10:13:28] [WARN] Başarısız giriş denemesi. E-posta: ilknur-aydin@yandex.com, TC: 10433400889
+[2026-05-20 10:13:32] [INFO] Fatura kesildi. TC: 34703893577, Kart: 7920 1099 6259 8687
+[2026-05-20 10:13:35] [ERROR] Doğrulama başarısız. TC: 57669876955 ile e-posta: eceacikgoz@protonmail.com eşleşmiyor
+[2026-05-20 10:13:40] [INFO] Hesap oluşturuldu. TC Kimlik: 83649601809, Telefon: 0575 210 72 26, E-posta: pinaryildiz@yandex.com
+[2026-05-20 10:13:42] [ERROR] Doğrulama başarısız. TC: 15475269226 ile e-posta: mervekaya@yahoo.com eşleşmiyor
+[2026-05-20 10:13:45] [DEBUG] Session oluşturuldu. Kullanıcı: 61026886753, Kart son 4 hane: 3453-9822-7341-8665
+[2026-05-20 10:13:47] [INFO] Kullanıcı girişi başarılı. TC: 95398031788, E-posta: zeynep-kaya@example.com
+[2026-05-20 10:13:51] [INFO] Kullanıcı girişi başarılı. TC: 10465349882, E-posta: asli-demir@example.com
+[2026-05-20 10:13:56] [INFO] Kullanıcı girişi başarılı. TC: 59227486770, E-posta: fatma-aydin@gmail.com
+[2026-05-20 10:14:01] [ERROR] Ödeme gateway timeout. Kart: 2882-9027-1881-4522, Müşteri: 0535 520 57 40
+[2026-05-20 10:14:03] [INFO] Kullanıcı girişi başarılı. TC: 65018028184, E-posta: emre.dogru@yandex.com
+[2026-05-20 10:14:08] [WARN] Şüpheli işlem tespit edildi. Kart: 2500 9354 0725 1346, Kullanıcı TC: 32260542604
+[2026-05-20 10:14:11] [INFO] Hesap oluşturuldu. TC Kimlik: 69733152142, Telefon: 0569 524 51 27, E-posta: gokhan.arslan@yahoo.com
+[2026-05-20 10:14:15] [INFO] Kullanıcı girişi başarılı. TC: 66973485582, E-posta: ahmet.celik@mail.com
+[2026-05-20 10:14:17] [DEBUG] API çağrısı yapıldı. Kullanıcı: 47979729874
+[2026-05-20 10:14:19] [DEBUG] API çağrısı yapıldı. Kullanıcı: 26767299723
+[2026-05-20 10:14:23] [ERROR] Ödeme gateway timeout. Kart: 5789-6847-9189-3599, Müşteri: 0559 577 30 43
+[2026-05-20 10:14:26] [DEBUG] API çağrısı yapıldı. Kullanıcı: 59448536885
+[2026-05-20 10:14:29] [WARN] Ödeme hatası! Kart no: 2714 1696 1765 7398, Telefon: 0538 978 96 96
+[2026-05-20 10:14:33] [INFO] Kullanıcı girişi başarılı. TC: 71932251644, E-posta: asli-yildiz@mail.com
+[2026-05-20 10:14:36] [WARN] Ödeme hatası! Kart no: 0070 0407 1575 0316, Telefon: 0576 299 28 45
+[2026-05-20 10:14:39] [WARN] Şüpheli işlem tespit edildi. Kart: 6910-4477-1801-6842, Kullanıcı TC: 62289097825
+[2026-05-20 10:14:41] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 40450614232
+[2026-05-20 10:14:46] [INFO] Şifre sıfırlama bağlantısı gönderildi: serkan.sen@hotmail.com
+[2026-05-20 10:14:49] [INFO] Kullanıcı girişi başarılı. TC: 98216150890, E-posta: fatma-sen@mail.com
+[2026-05-20 10:14:53] [ERROR] Ödeme gateway timeout. Kart: 8951-8276-7194-5949, Müşteri: 0543 420 85 79
+[2026-05-20 10:14:56] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 13891604910
+[2026-05-20 10:14:59] [ERROR] Doğrulama başarısız. TC: 53053564461 ile e-posta: asli-aydin@example.com eşleşmiyor
+[2026-05-20 10:15:03] [INFO] Yeni sipariş oluşturuldu. İletişim: 0552 675 01 89, eceyilmaz@yandex.com
+[2026-05-20 10:15:05] [WARN] Ödeme hatası! Kart no: 4444 2141 5792 7688, Telefon: 0557 782 63 31
+[2026-05-20 10:15:08] [WARN] Ödeme hatası! Kart no: 8353 8311 1159 5826, Telefon: 0547 181 70 67
+[2026-05-20 10:15:13] [INFO] Hesap oluşturuldu. TC Kimlik: 82105543605, Telefon: 0561 466 94 71, E-posta: onur.karaca@yandex.com
+[2026-05-20 10:15:17] [INFO] Şifre sıfırlama bağlantısı gönderildi: ali.koc@example.com
+[2026-05-20 10:15:19] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 20765453045
+[2026-05-20 10:15:21] [INFO] Yeni sipariş oluşturuldu. İletişim: 0564 985 22 82, tolga.polat@example.com
+[2026-05-20 10:15:25] [INFO] Profil güncellendi. TC: 76515834789, Yeni e-posta: onurozkan@yandex.com
+[2026-05-20 10:15:28] [INFO] Fatura kesildi. TC: 39574521650, Kart: 1861 2564 3393 3612
+[2026-05-20 10:15:31] [ERROR] Doğrulama başarısız. TC: 24748189229 ile e-posta: deryaacikgoz@gmail.com eşleşmiyor
+[2026-05-20 10:15:35] [DEBUG] Session oluşturuldu. Kullanıcı: 36905698338, Kart son 4 hane: 6171 2523 0152 8543
+[2026-05-20 10:15:39] [WARN] Ödeme hatası! Kart no: 7975 8721 8251 0922, Telefon: 0553 737 12 24
+[2026-05-20 10:15:42] [WARN] Şüpheli işlem tespit edildi. Kart: 4908 2842 0915 7898, Kullanıcı TC: 68671341979
+[2026-05-20 10:15:44] [ERROR] Doğrulama başarısız. TC: 92572360780 ile e-posta: burak.ozkan@yahoo.com eşleşmiyor
+[2026-05-20 10:15:48] [INFO] Şifre sıfırlama bağlantısı gönderildi: fatma-ozturk@gmail.com
+[2026-05-20 10:15:53] [INFO] Fatura kesildi. TC: 50939069248, Kart: 5336 9759 7664 4785
+[2026-05-20 10:15:57] [INFO] Şifre sıfırlama bağlantısı gönderildi: emre.arslan@yandex.com
+[2026-05-20 10:16:02] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 71959524733
+[2026-05-20 10:16:04] [INFO] Hesap oluşturuldu. TC Kimlik: 43318329625, Telefon: 0543 429 94 49, E-posta: elifacikgoz@example.com
+[2026-05-20 10:16:09] [WARN] Şüpheli işlem tespit edildi. Kart: 2005-1515-5955-0910, Kullanıcı TC: 70891884837
+[2026-05-20 10:16:12] [INFO] Profil güncellendi. TC: 93969175080, Yeni e-posta: selin-karaca@example.com
+[2026-05-20 10:16:17] [INFO] Şifre sıfırlama bağlantısı gönderildi: kaan.ozkan@gmail.com
+[2026-05-20 10:16:21] [INFO] Yeni sipariş oluşturuldu. İletişim: 0542 310 92 92, ilknurkurt@yandex.com
+[2026-05-20 10:16:26] [INFO] Kullanıcı girişi başarılı. TC: 57004107046, E-posta: ayse-ozturk@outlook.com
+[2026-05-20 10:16:30] [WARN] Başarısız giriş denemesi. E-posta: mustafa.celik@yandex.com, TC: 30121533167
+[2026-05-20 10:16:33] [INFO] Kullanıcı girişi başarılı. TC: 13554027351, E-posta: burak.sen@gmail.com
+[2026-05-20 10:16:36] [INFO] Profil güncellendi. TC: 89203827204, Yeni e-posta: mustafa-dogru@yandex.com
+[2026-05-20 10:16:40] [ERROR] Doğrulama başarısız. TC: 57229163114 ile e-posta: mustafaguven@yandex.com eşleşmiyor
+[2026-05-20 10:16:42] [WARN] Ödeme hatası! Kart no: 5912-1425-6613-9520, Telefon: 0533 565 91 68
+[2026-05-20 10:16:47] [INFO] Hesap oluşturuldu. TC Kimlik: 26376097643, Telefon: 0567 634 79 45, E-posta: pinarozkan@hotmail.com
+[2026-05-20 10:16:50] [WARN] Başarısız giriş denemesi. E-posta: mustafa-acikgoz@hotmail.com, TC: 30228974815
+[2026-05-20 10:16:53] [ERROR] Ödeme gateway timeout. Kart: 1054-4420-1809-9791, Müşteri: 0540 504 18 70
+[2026-05-20 10:16:58] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 79931385559
+[2026-05-20 10:17:00] [INFO] Profil güncellendi. TC: 41833443907, Yeni e-posta: selinsen@mail.com
+[2026-05-20 10:17:03] [INFO] Fatura kesildi. TC: 39133720744, Kart: 7316-7667-0107-0130
+[2026-05-20 10:17:07] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 90244767799
+[2026-05-20 10:17:10] [WARN] Ödeme hatası! Kart no: 4292-4348-8018-6784, Telefon: 0570 643 10 33
+[2026-05-20 10:17:13] [INFO] Şifre sıfırlama bağlantısı gönderildi: serkan-demir@protonmail.com
+[2026-05-20 10:17:17] [ERROR] Ödeme gateway timeout. Kart: 7871-7994-6769-6807, Müşteri: 0562 478 43 50
+[2026-05-20 10:17:20] [DEBUG] Session oluşturuldu. Kullanıcı: 89852148365, Kart son 4 hane: 6000-7445-9020-8165
+[2026-05-20 10:17:22] [INFO] Fatura kesildi. TC: 46414939822, Kart: 2974-6848-0185-3308
+[2026-05-20 10:17:24] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 27428134549
+[2026-05-20 10:17:28] [INFO] Şifre sıfırlama bağlantısı gönderildi: can.acikgoz@protonmail.com
+[2026-05-20 10:17:30] [DEBUG] Session oluşturuldu. Kullanıcı: 40068078006, Kart son 4 hane: 2877 1333 5126 9361
+[2026-05-20 10:17:33] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 64519392492
+[2026-05-20 10:17:37] [WARN] Şüpheli işlem tespit edildi. Kart: 6031 4130 2077 2763, Kullanıcı TC: 46868648965
+[2026-05-20 10:17:40] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 89871233751
+[2026-05-20 10:17:43] [INFO] Hesap oluşturuldu. TC Kimlik: 48002663150, Telefon: 0562 921 38 35, E-posta: pinar.demir@protonmail.com
+[2026-05-20 10:17:46] [WARN] Başarısız giriş denemesi. E-posta: mustafa-celik@gmail.com, TC: 53466769053
+[2026-05-20 10:17:48] [WARN] Şüpheli işlem tespit edildi. Kart: 7754 2377 4827 6613, Kullanıcı TC: 14392355942
+[2026-05-20 10:17:50] [INFO] Kullanıcı girişi başarılı. TC: 14844320518, E-posta: burak-sahin@yahoo.com
+[2026-05-20 10:17:53] [INFO] Şifre sıfırlama bağlantısı gönderildi: onurozkan@yahoo.com
+[2026-05-20 10:17:57] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 78800734273

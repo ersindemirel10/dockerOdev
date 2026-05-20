@@ -126,7 +126,7 @@ class LogProcessor:
             f.seek(self._last_position)
             lines: List[str] = f.readlines()
 
-            # Dosyayi komple bosalt (tum icerigi sil)
+            # Kuyrugu temizle — okunan satirlar islendi.
             f.seek(0)
             f.truncate(0)
             self._last_position = 0
