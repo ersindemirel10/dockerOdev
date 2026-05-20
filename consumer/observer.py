@@ -20,6 +20,20 @@ class LogObserver(ABC):
         """
         pass
 
+    def on_noise_filtered(self, original_line: str) -> None:
+        """Gürültü filtresine takılan log satırı için opsiyonel hook.
+
+        Varsayılan implementasyon hiçbir şey yapmaz. Concrete observer'lar
+        isterse override ederek filtrelenen loglarla ilgili işlem yapabilir
+        (örn: metrik toplama).
+
+        Args:
+            original_line: Gürültü filtresine takılan orijinal log satırı.
+                           KVKK uyumu için bu satır KESİNLİKLE loglanmamalı
+                           veya kalıcı depolamaya yazılmamalıdır.
+        """
+        pass
+
 
 class ConsoleObserver(LogObserver):
     """Islenmis log satirini konsola yazdiran observer.
@@ -285,6 +299,7 @@ class MetricsObserver(LogObserver):
         self.metrics_file: str = os.path.join(self.output_dir, 'metrics.txt')
         self._counts: dict = {"INFO": 0, "WARN": 0, "ERROR": 0, "DEBUG": 0, "UNKNOWN": 0}
         self._tag_counts: dict = {"AUTH": 0, "FINANS": 0, "HATA": 0, "UYARI": 0, "SISTEM": 0, "TAGSIZ": 0}
+        self._noise_filtered: int = 0  # Gürültü filtresine takılan log sayısı
 
     @staticmethod
     def _extract_tags(log_line: str) -> list:
@@ -323,6 +338,17 @@ class MetricsObserver(LogObserver):
             return log_line[1:-1].strip()
         return log_line
 
+    def on_noise_filtered(self, original_line: str) -> None:
+        """Gürültü filtresine takılan logları sayar.
+
+        KVKK uyumu gereği orijinal log satırını KESİNLİKLE depolamaz,
+        yalnızca sayacı artırır.
+
+        Args:
+            original_line: Filtrelenen orijinal log satırı (kullanılmaz).
+        """
+        self._noise_filtered += 1
+
     def update(self, log_line: str) -> None:
         """Log satirini isler ve metrikleri gunceller.
 
@@ -360,6 +386,7 @@ class MetricsObserver(LogObserver):
             f.write(f"  ERROR: {self._counts['ERROR']}\n")
             f.write(f"  DEBUG: {self._counts['DEBUG']}\n")
             f.write(f"  DIGER: {self._counts['UNKNOWN']}\n")
+            f.write(f"  Gurultu filtrelenen: {self._noise_filtered}\n")
             f.write(f"--- Etiket Dagilimi ---\n")
             f.write(f"  AUTH  : {self._tag_counts['AUTH']}\n")
             f.write(f"  FINANS: {self._tag_counts['FINANS']}\n")

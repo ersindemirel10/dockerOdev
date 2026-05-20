@@ -371,6 +371,7 @@ Handler'lar, Chain of Responsibility tasarım deseni ile organize edilmiştir. H
 
 | Sıra | Handler | İşlevi | Dosya |
 |:----:|---------|--------|-------|
+| 0. | **NoiseFilterHandler** | Gürültü filtreleme (desen/seviye/dedup) | [`noise_filter_handler.py`](consumer/handlers/noise_filter_handler.py) |
 | 1. | **TcKimlikHandler** | TC Kimlik No maskeleme (`\b[1-9]{1}[0-9]{10}\b` → `[TC_KIMLIK_MASKED]`) | [`tc_kimlik_handler.py`](consumer/handlers/tc_kimlik_handler.py) |
 | 2. | **KrediKartiHandler** | Kredi Kartı maskeleme (`\b(?:\d[ -]*?){13,16}\b` → `[KREDI_KARTI_MASKED]`) | [`kredi_karti_handler.py`](consumer/handlers/kredi_karti_handler.py) |
 | 3. | **TelefonHandler** | Telefon maskeleme (`\b0[5-7]\d{2}\s?...` → `[TELEFON_MASKED]`) | [`telefon_handler.py`](consumer/handlers/telefon_handler.py) |
@@ -393,6 +394,14 @@ Handler'lar, Chain of Responsibility tasarım deseni ile organize edilmiştir. H
 Gelen ham log satırı
        │
        ▼
+┌─────────────────────────────────────────────────┐
+│ NoiseFilterHandler (Gürültü Filtresi)           │
+│                                                 │
+│  Desen/Seviye/Dedup kontrolü → Gürültü ise      │
+│  boş string döner, ZİNCİR DURUR                 │
+│  Değilse zincire devam eder                     │
+└──────────┬──────────────────────────────────────┘
+           ▼ (gürültü değilse)
 ┌─────────────────────────────────┐
 │ TcKimlikHandler                 │
 │ TC bulursa → [TC_KIMLIK_MASKED] │  zincire iletir
@@ -458,6 +467,20 @@ class BaseLogHandler(ABC):
 Her concrete handler (örn. `TcKimlikHandler`), `handle()` metodunda:
 1. `self.PATTERN.sub(self.MASK, log_line)` ile regex değişimini yapar
 2. `self._handle_next(masked)` ile sonucu zincirdeki sonraki handler'a iletir
+
+---
+
+#### 5.3.0 NoiseFilterHandler (Gürültü Filtresi)
+
+Zincirin **ilk halkasıdır**. Log satırını KVKK maskeleme, etiketleme veya rol zenginleştirme işlemlerine girmeden önce gürültü kontrolünden geçirir. Üç katmanlı filtreleme stratejisi uygular:
+
+| Strateji | Açıklama | Konfigürasyon |
+|----------|----------|---------------|
+| **Desen Bazlı** | `NOISE_PATTERNS` listesindeki anahtar kelimeleri içeren logları filtreler | Sınıf değişkeni (varsayılan: boş) |
+| **Seviye Bazlı** | `[DEBUG]` seviyesindeki tüm logları filtreler | `NOISE_FILTER_FILTER_DEBUG=true` |
+| **Dedup (Tekrarlayan Mesaj Bastırma)** | Aynı mesaj gövdesi belirli bir zaman penceresi içinde maksimum tekrar sayısını aşarsa filtreler | `NOISE_FILTER_DEDUP_WINDOW=60`, `NOISE_FILTER_MAX_DUPLICATES=5` |
+
+Gürültü tespit edildiğinde handler boş string (`""`) döndürür, zincir devam etmez ve observer'lara bildirim yapılmaz. Sadece `MetricsObserver` filtrelenen log sayısını takip eder.
 
 ---
 
@@ -647,6 +670,15 @@ networks:
 | **Network** | `log_network` (bridge) | Konteynerler arası iletişim |
 | **Restart Policy** | `unless-stopped` | Çökme durumunda otomatik yeniden başlatma |
 | **PYTHONUNBUFFERED** | `1` | Python çıktılarının tamponsuz yazılması |
+
+### Consumer Ortam Değişkenleri
+
+| Değişken | Varsayılan | Açıklama |
+|----------|------------|----------|
+| `NOISE_FILTER_ENABLED` | `true` | Gürültü filtresini etkinleştirir/devre dışı bırakır |
+| `NOISE_FILTER_DEDUP_WINDOW` | `60` | Tekrarlayan mesaj bastırma zaman penceresi (saniye) |
+| `NOISE_FILTER_MAX_DUPLICATES` | `5` | Pencere içinde izin verilen maksimum tekrar sayısı |
+| `NOISE_FILTER_FILTER_DEBUG` | `false` | `true` ise tüm `[DEBUG]` logları filtrelenir |
 
 ### Dockerfile Detayları
 
@@ -906,13 +938,13 @@ Proje, temel işlevleri tamamlanmış ve çalışır durumdadır:
 - ✅ Metrik Toplama — `MetricsObserver` ile implemente edildi (seviye bazında sayım)
 - ✅ **Rol Bazlı Zenginleştirme** — [`RoleEnricherHandler`](consumer/handlers/role_enricher_handler.py) ile log seviyesine göre (`[DEBUG]`→SYS_YON, `[INFO]`→DEV, `[WARN]`/`[ERROR]`→GÜV) rol işaretçileri eklenir. Observer'lar yalnızca kendi rollerine ait logları çıktıya yazar (rol bazlı filtreleme).
 - ✅ **Anahtar Kelime Etiketleme (Keyword Tagging)** — [`KeywordTaggerHandler`](consumer/handlers/keyword_tagger_handler.py) ile log içeriğindeki anahtar kelimelere göre otomatik etiketleme (AUTH, FINANS, HATA, UYARI, SISTEM). Etiketler `[TAGS:AUTH,FINANS]` formatında log satırına eklenir, tüm çıktı formatlarında ve metrik raporunda görünür. [`MetricsObserver`](consumer/observer.py) etiket bazlı istatistik toplar.
+- ✅ **Gürültü Filtresi (Noise Filter)** — [`NoiseFilterHandler`](consumer/handlers/noise_filter_handler.py) ile gereksiz/tekrarlayan log satırlarının filtrelenmesi. Desen bazlı, seviye bazlı (DEBUG filtreleme) ve tekrarlayan mesaj bastırma (deduplication) olmak üzere 3 katmanlı filtreleme stratejisi. Ortam değişkenleriyle (`NOISE_FILTER_ENABLED`, `NOISE_FILTER_DEDUP_WINDOW`, `NOISE_FILTER_MAX_DUPLICATES`, `NOISE_FILTER_FILTER_DEBUG`) yapılandırılabilir.
 - ✅ Docker Compose ile çalıştırma
 
 ### Henüz İmplemente Edilmemiş Özellikler
 
 | Özellik | Açıklama | Planlanan Durum |
 |---------|----------|-----------------|
-| **Gürültü Filtresi (Noise Filter)** | Gereksiz/siklet log satırlarının filtrelenmesi | Gelecek sürüm |
 | **Stres Testi Scripti** | Yüksek hacimli log üretimi için test scripti | Gelecek sürüm |
 
 ### Geliştirme Önerileri
@@ -923,6 +955,39 @@ Proje, temel işlevleri tamamlanmış ve çalışır durumdadır:
 4. **Test Altyapısı**: Birim testleri (unittest/pytest) ve entegrasyon testleri eklenebilir.
 5. **CI/CD Pipeline**: GitHub Actions veya benzeri bir CI/CD pipeline'ı ile otomatik test ve deploy süreci oluşturulabilir.
 6. **Yapılandırma Yönetimi**: Observer'ların etkin/devre dışı bırakılması için ortam değişkeni tabanlı yapılandırma eklenebilir.
+
+---
+
+## Gürültü Filtresi — İmplementasyon Raporu
+
+### Yapılan Değişiklikler
+
+| Dosya | İşlem | Açıklama |
+|-------|-------|----------|
+| `consumer/handlers/noise_filter_handler.py` | YENİ | NoiseFilterHandler sınıfı (3 katmanlı filtreleme) |
+| `consumer/log_processor.py` | DEĞİŞİKLİK | Zincire NoiseFilterHandler eklendi, boş string handling, ortam değişkeni okuma |
+| `consumer/observer.py` | DEĞİŞİKLİK | LogObserver.on_noise_filtered() hook'u, MetricsObserver filtrelenen sayacı |
+| `docker-compose.yml` | DEĞİŞİKLİK | 4 yeni ortam değişkeni eklendi |
+| `README.md` | DEĞİŞİKLİK | Dokümantasyon güncellendi |
+
+### Filtreleme Stratejileri
+
+| Strateji | Varsayılan | Açıklama |
+|----------|------------|----------|
+| Desen Bazlı | Kapalı (boş liste) | Belirli anahtar kelimeleri içeren logları filtreler |
+| Seviye Bazlı | Kapalı (`false`) | `[DEBUG]` loglarını toptan filtreler |
+| Dedup | Açık (60sn/5 tekrar) | Tekrarlayan mesajları bastırır |
+
+### Doğrulama Sonuçları
+
+| Test | Sonuç |
+|------|-------|
+| docker-compose up --build | ✅ Başarılı |
+| Producer log üretimi | ✅ Çalışıyor |
+| Consumer log işleme | ✅ Çalışıyor |
+| Metrik raporunda filtrelenen sayısı | ✅ Görünüyor |
+| Hata/exception | ✅ Yok |
+| Geriye dönük uyumluluk (`enabled=false`) | ✅ Doğrulandı |
 
 ---
 

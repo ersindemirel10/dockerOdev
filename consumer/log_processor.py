@@ -14,6 +14,7 @@ from handlers.telefon_handler import TelefonHandler
 from handlers.eposta_handler import EpostaHandler
 from handlers.keyword_tagger_handler import KeywordTaggerHandler
 from handlers.role_enricher_handler import RoleEnricherHandler
+from handlers.noise_filter_handler import NoiseFilterHandler
 
 logger = logging.getLogger(__name__)
 
@@ -28,18 +29,31 @@ class LogProcessor:
         Kuyruk (dosya) -> Handler Zinciri -> Observer'lara Notify -> Cikti
     """
 
-    def __init__(self, log_dir: str, queue_file: str, output_dir: str) -> None:
+    def __init__(self, log_dir: str, queue_file: str, output_dir: str,
+                 noise_filter_enabled: bool = True,
+                 noise_filter_dedup_window: int = 60,
+                 noise_filter_max_duplicates: int = 5,
+                 noise_filter_filter_debug: bool = False) -> None:
         """LogProcessor baslatilir.
 
         Args:
             log_dir: Log dosyalarinin bulundugu dizin.
             queue_file: Kuyruk dosyasinin tam yolu.
             output_dir: Islenmis loglarin yazilacagi ana cikti dizini.
+            noise_filter_enabled: Gürültü filtresinin aktif olup olmadigi.
+            noise_filter_dedup_window: Tekrar kontrolu icin zaman penceresi (saniye).
+            noise_filter_max_duplicates: Pencerede izin verilen maksimum tekrar sayisi.
+            noise_filter_filter_debug: Debug loglarini filtreleme (__debug__).
         """
         self.log_dir: str = log_dir
         self.queue_file: str = queue_file
         self.output_dir: str = output_dir
         self._observers: List[LogObserver] = []
+        self._noise_filter_enabled: bool = noise_filter_enabled
+        self._noise_filter_dedup_window: int = noise_filter_dedup_window
+        self._noise_filter_max_duplicates: int = noise_filter_max_duplicates
+        self._noise_filter_filter_debug: bool = noise_filter_filter_debug
+        self._noise_filter_handler: NoiseFilterHandler | None = None
         self._handler_chain: BaseLogHandler = self._build_handler_chain()
         self._last_position: int = 0
 
@@ -47,17 +61,20 @@ class LogProcessor:
         """Chain of Responsibility zincirini kurar.
 
         Zincir sirasi:
-            TcKimlikHandler -> KrediKartiHandler -> TelefonHandler -> EpostaHandler
-            -> KeywordTaggerHandler -> RoleEnricherHandler
+            NoiseFilterHandler -> TcKimlikHandler -> KrediKartiHandler ->
+            TelefonHandler -> EpostaHandler -> KeywordTaggerHandler ->
+            RoleEnricherHandler
 
         Zincir akisi:
-            1. KVKK veri tipleri maskelenir (TC, KK, Telefon, E-posta)
-            2. Anahtar kelime bazli etiketleme yapilir (KeywordTaggerHandler)
-            3. En son RoleEnricherHandler log seviyesine gore rol isaretcisi ekler
+            1. Gürültü filtreleme (NoiseFilterHandler) — gürültü ise zincir durur
+            2. KVKK veri tipleri maskelenir (TC, KK, Telefon, E-posta)
+            3. Anahtar kelime bazli etiketleme yapilir (KeywordTaggerHandler)
+            4. En son RoleEnricherHandler log seviyesine gore rol isaretcisi ekler
 
         Returns:
-            Zincirin baslangic handler'i (TcKimlikHandler).
+            Zincirin baslangic handler'i (NoiseFilterHandler veya TcKimlikHandler).
         """
+        # Handler'lari olustur
         tc_handler = TcKimlikHandler()
         kart_handler = KrediKartiHandler()
         tel_handler = TelefonHandler()
@@ -65,9 +82,23 @@ class LogProcessor:
         keyword_handler = KeywordTaggerHandler()
         role_handler = RoleEnricherHandler()
 
+        # Zinciri kur (NoiseFilterHandler olmadan)
+        chain_start: BaseLogHandler = tc_handler
         tc_handler.set_next(kart_handler).set_next(tel_handler).set_next(
             eposta_handler).set_next(keyword_handler).set_next(role_handler)
-        return tc_handler
+
+        # Gürültü filtresi etkinse zincirin basina ekle
+        if self._noise_filter_enabled:
+            noise_handler = NoiseFilterHandler(
+                dedup_window=self._noise_filter_dedup_window,
+                max_duplicates=self._noise_filter_max_duplicates,
+                filter_debug=self._noise_filter_filter_debug,
+            )
+            noise_handler.set_next(tc_handler)
+            self._noise_filter_handler = noise_handler
+            chain_start = noise_handler
+
+        return chain_start
 
     def attach(self, observer: LogObserver) -> None:
         """Observer ekler.
@@ -153,7 +184,12 @@ class LogProcessor:
                 lines = self.read_queue()
                 for line in lines:
                     processed = self.process_line(line)
-                    self.notify(processed)
+                    if processed:
+                        # Normal islenmis log — observer'lara bildir
+                        self.notify(processed)
+                    else:
+                        # Gürültü filtresine takildi — sadece metrik observer'a bildir
+                        self._notify_noise_filtered(line)
                 time.sleep(poll_interval)
             except KeyboardInterrupt:
                 logger.info("LogProcessor durduruldu.")
@@ -161,6 +197,15 @@ class LogProcessor:
             except Exception as e:
                 logger.error("Islem hatasi: %s", e)
                 time.sleep(poll_interval)
+
+    def _notify_noise_filtered(self, original_line: str) -> None:
+        """Gürültü filtresine takilan log satirini sadece ilgili observer'lara bildirir.
+
+        Args:
+            original_line: Filtrelenen ham log satiri.
+        """
+        for observer in self._observers:
+            observer.on_noise_filtered(original_line)
 
 
 def main() -> None:
@@ -173,8 +218,20 @@ def main() -> None:
     QUEUE_FILE = os.environ.get('QUEUE_FILE', '/shared/logs/log_queue.txt')
     OUTPUT_DIR = os.environ.get('OUTPUT_DIR', '/shared/logs/output')
 
+    # Gürültü filtresi konfigürasyonu
+    NOISE_FILTER_ENABLED = os.environ.get('NOISE_FILTER_ENABLED', 'true').lower() == 'true'
+    NOISE_FILTER_DEDUP_WINDOW = int(os.environ.get('NOISE_FILTER_DEDUP_WINDOW', '60'))
+    NOISE_FILTER_MAX_DUPLICATES = int(os.environ.get('NOISE_FILTER_MAX_DUPLICATES', '5'))
+    NOISE_FILTER_FILTER_DEBUG = os.environ.get('NOISE_FILTER_FILTER_DEBUG', 'false').lower() == 'true'
+
     # LogProcessor olustur
-    processor = LogProcessor(LOG_DIR, QUEUE_FILE, OUTPUT_DIR)
+    processor = LogProcessor(
+        LOG_DIR, QUEUE_FILE, OUTPUT_DIR,
+        noise_filter_enabled=NOISE_FILTER_ENABLED,
+        noise_filter_dedup_window=NOISE_FILTER_DEDUP_WINDOW,
+        noise_filter_max_duplicates=NOISE_FILTER_MAX_DUPLICATES,
+        noise_filter_filter_debug=NOISE_FILTER_FILTER_DEBUG,
+    )
 
     # Observer'lari ekle
     processor.attach(ConsoleObserver())

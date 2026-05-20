@@ -28,6 +28,11 @@ services:
       - QUEUE_FILE=/shared/logs/log_queue.txt
       - OUTPUT_DIR=/shared/logs/output
       - PYTHONUNBUFFERED=1
+      # Gürültü Filtresi Konfigürasyonu
+      - NOISE_FILTER_ENABLED=true
+      - NOISE_FILTER_DEDUP_WINDOW=60
+      - NOISE_FILTER_MAX_DUPLICATES=5
+      - NOISE_FILTER_FILTER_DEBUG=false
     depends_on:
       - producer
     restart: unless-stopped
