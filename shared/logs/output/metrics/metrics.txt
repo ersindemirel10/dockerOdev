@@ -1,8 +1,0 @@
-=== Metrik Raporu (2026-05-20 10:17:58) ===
-Toplam islenen log: 129
-  INFO : 58
-  WARN : 31
-  ERROR: 28
-  DEBUG: 12
-  DIGER: 0
-========================================
