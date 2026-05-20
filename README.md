@@ -22,7 +22,8 @@ Bu sistem; TC kimlik numarası, kredi kartı numarası, telefon ve e-posta gibi 
 - [10. Bağımlılıklar](#10-bağımlılıklar)
 - [11. Örnek Çıktılar](#11-örnek-çıktılar)
 - [12. Geliştirme Notları](#12-geliştirme-notları)
-- [13. Lisans / İletişim](#13-lisans--iletişim)
+- [13. Stres Testi — İmplementasyon Raporu](#13-stres-testi--i̇mplementasyon-raporu)
+- [14. Lisans / İletişim](#14-lisans--iletişim)
 
 ---
 
@@ -192,8 +193,17 @@ dockerOdev/
 │           └── metrics/              # Metrik raporları
 │               └── .gitkeep
 │
-└── plans/                            # Planlama dokümanları
-    └── detayli-plan.md               # Detaylı proje planı
+├── tests/                            # Test ve stres testi scriptleri
+│   ├── __init__.py                   # Python paket işaretçisi
+│   └── stress_test.py                # Stres testi scripti (LIGHT/MEDIUM/HEAVY)
+│
+├── plans/                            # Planlama dokümanları
+│   ├── detayli-plan.md               # Detaylı proje planı
+│   ├── keyword-tagger-implementation-plan.md   # Keyword tagger planı
+│   ├── noise-filter-implementation-plan.md     # Noise filter planı
+│   └── stress-test-implementation-plan.md      # Stres testi planı
+│
+└── .gitignore                        # Git ignore dosyası
 ```
 
 ---
@@ -703,6 +713,9 @@ WORKDIR /app
 COPY requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt
 COPY consumer/ /app/
+COPY producer/ /app/producer/
+COPY tests/ /app/tests/
+ENV PYTHONPATH=/app
 ENV LOG_DIR=/shared/logs
 ENV QUEUE_FILE=/shared/logs/log_queue.txt
 ENV OUTPUT_DIR=/shared/logs/output
@@ -928,7 +941,7 @@ Toplam islenen log: 10
 
 ### Mevcut Durum
 
-Proje, temel işlevleri tamamlanmış ve çalışır durumdadır:
+Proje, tüm özellikleri tamamlanmış ve çalışır durumdadır:
 - ✅ Producer log üretimi (daemon thread + watchdog)
 - ✅ Consumer kuyruk okuma ve handler zinciri
 - ✅ 4 temel KVKK veri tipinin maskelenmesi (TC, KK, Telefon, E-posta)
@@ -939,13 +952,8 @@ Proje, temel işlevleri tamamlanmış ve çalışır durumdadır:
 - ✅ **Rol Bazlı Zenginleştirme** — [`RoleEnricherHandler`](consumer/handlers/role_enricher_handler.py) ile log seviyesine göre (`[DEBUG]`→SYS_YON, `[INFO]`→DEV, `[WARN]`/`[ERROR]`→GÜV) rol işaretçileri eklenir. Observer'lar yalnızca kendi rollerine ait logları çıktıya yazar (rol bazlı filtreleme).
 - ✅ **Anahtar Kelime Etiketleme (Keyword Tagging)** — [`KeywordTaggerHandler`](consumer/handlers/keyword_tagger_handler.py) ile log içeriğindeki anahtar kelimelere göre otomatik etiketleme (AUTH, FINANS, HATA, UYARI, SISTEM). Etiketler `[TAGS:AUTH,FINANS]` formatında log satırına eklenir, tüm çıktı formatlarında ve metrik raporunda görünür. [`MetricsObserver`](consumer/observer.py) etiket bazlı istatistik toplar.
 - ✅ **Gürültü Filtresi (Noise Filter)** — [`NoiseFilterHandler`](consumer/handlers/noise_filter_handler.py) ile gereksiz/tekrarlayan log satırlarının filtrelenmesi. Desen bazlı, seviye bazlı (DEBUG filtreleme) ve tekrarlayan mesaj bastırma (deduplication) olmak üzere 3 katmanlı filtreleme stratejisi. Ortam değişkenleriyle (`NOISE_FILTER_ENABLED`, `NOISE_FILTER_DEDUP_WINDOW`, `NOISE_FILTER_MAX_DUPLICATES`, `NOISE_FILTER_FILTER_DEBUG`) yapılandırılabilir.
+- ✅ **Stres Testi Scripti** — [`tests/stress_test.py`](tests/stress_test.py) ile 3 seviyeli (LIGHT: 1K, MEDIUM: 5K, HEAVY: 10K) yük testi. Consumer performansı, çıktı formatları ve metrik doğrulaması. JSON + TXT rapor çıktısı. Ortam değişkenleriyle (`STRESS_TEST_LEVELS`, `STRESS_TEST_QUICK`) yapılandırılabilir.
 - ✅ Docker Compose ile çalıştırma
-
-### Henüz İmplemente Edilmemiş Özellikler
-
-| Özellik | Açıklama | Planlanan Durum |
-|---------|----------|-----------------|
-| **Stres Testi Scripti** | Yüksek hacimli log üretimi için test scripti | Gelecek sürüm |
 
 ### Geliştirme Önerileri
 
@@ -991,7 +999,128 @@ Proje, temel işlevleri tamamlanmış ve çalışır durumdadır:
 
 ---
 
-## 13. Lisans / İletişim
+## 13. Stres Testi — İmplementasyon Raporu
+
+### Yapılan Değişiklikler
+
+| Dosya | İşlem | Açıklama |
+|-------|-------|----------|
+| `tests/stress_test.py` | YENİ | 3 seviyeli stres testi scripti (LIGHT: 1K, MEDIUM: 5K, HEAVY: 10K) |
+| `tests/__init__.py` | YENİ | Test paketi Python işaretçisi |
+| `consumer/Dockerfile` | DEĞİŞİKLİK | `COPY producer/ /app/producer/`, `COPY tests/ /app/tests/`, `ENV PYTHONPATH=/app` eklendi |
+| `docker-compose.yml` | DEĞİŞİKLİK | `STRESS_TEST_LEVELS` ve `STRESS_TEST_QUICK` ortam değişkenleri eklendi |
+| `README.md` | DEĞİŞİKLİK | Stres testi dokümantasyonu eklendi |
+
+### Mimari
+
+Stres testi, Consumer konteyneri içinde çalışacak şekilde tasarlanmıştır. Producer'dan bağımsız olarak doğrudan `log_queue.txt` kuyruk dosyasına yüksek hacimli log satırları enjekte eder ve Consumer'ın bu yük altındaki davranışını ölçer.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│               Consumer Konteyneri                        │
+│                                                          │
+│  ┌──────────────────┐     ┌─────────────────────────┐   │
+│  │ stress_test.py   │────▶│ log_queue.txt           │   │
+│  │ (log enjekte eder)│     │ (kuyruk dosyası)        │   │
+│  └──────────────────┘     └──────────┬──────────────┘   │
+│                                      │                  │
+│  ┌──────────────────┐               ▼                  │
+│  │ log_processor.py │◄──── (poll: 1sn)                  │
+│  │ (Handler Chain)  │────▶ Observer'lar                │
+│  └──────────────────┘     └──────────┬──────────────┘   │
+│                                      │                  │
+│                               ┌──────┴──────┐          │
+│                               │ output/     │          │
+│                               │ metrics.txt  │          │
+│                               └─────────────┘          │
+└──────────────────────────────────────────────────────────┘
+```
+
+### Test Seviyeleri
+
+| Seviye | Log Sayısı | Amaç | Beklenen Süre |
+|--------|-----------|------|--------------|
+| **LIGHT** | 1.000 | Temel işlevsellik ve hız testi | ~10-30 sn |
+| **MEDIUM** | 5.000 | Orta ölçekli yük, gürültü filtresi performansı | ~30-120 sn |
+| **HEAVY** | 10.000 | Yüksek yük, stabilite testi | ~60-300 sn |
+
+### Doğrulama Kriterleri (V1-V8)
+
+| Kriter | Açıklama | Tür |
+|--------|----------|-----|
+| **V1** | Log kaybı olmamalı (gönderilen = işlenen) | Doğruluk |
+| **V2** | HTML çıktısı (`output/sys_admin/logs.html`) var olmalı | Çıktı |
+| **V3** | JSON çıktısı (`output/dev/logs.json`) var olmalı | Çıktı |
+| **V4** | CSV çıktısı (`output/guvenlik/logs.csv`) var olmalı | Çıktı |
+| **V5** | Metrik raporu (`output/metrics/metrics.txt`) var olmalı | Çıktı |
+| **V6** | İşlem hızı (throughput) = toplam_log / süre >= 10 log/sn | Performans |
+| **V7** | Consumer çökmemeli, beklenmeyen hata/exception olmamalı | Stabilite |
+| **V8** | Tüm handler'lar en az 1 kez çağrılmış olmalı | Kapsam |
+
+### Kullanım
+
+```bash
+# Consumer konteynerine bağlanın
+docker exec -it log_consumer sh
+
+# Tüm seviyeleri çalıştır (LIGHT + MEDIUM + HEAVY)
+python tests/stress_test.py
+
+# Sadece LIGHT test (hızlı)
+python tests/stress_test.py --quick
+
+# Belirli seviyeler
+python tests/stress_test.py --levels LIGHT,MEDIUM
+
+# Özel yapılandırma
+python tests/stress_test.py --queue-file /shared/logs/log_queue.txt --output-dir /shared/logs/output
+```
+
+### Rapor Çıktıları
+
+Test tamamlandığında, `output_dir` altında iki rapor dosyası oluşturulur:
+
+| Dosya | Format | Açıklama |
+|-------|--------|----------|
+| `stress_test_report.json` | JSON | Makine tarafından okunabilir, tüm metrikler ve doğrulama sonuçları |
+| `stress_test_report.txt` | Düz Metin | İnsan tarafından okunabilir, formatlanmış özet rapor |
+
+### Örnek Rapor
+
+```
+╔═══════════════════════════════════════════════════════════╗
+║           STRES TESTI RAPORU - 2026-05-20 18:00:00       ║
+╚═══════════════════════════════════════════════════════════╝
+
+Test Seviyesi: LIGHT (1000 log)
+Sure: 12.45 saniye
+Throughput: 80.32 log/saniye
+
+Dogrulama:
+  ✅ V1 - Log kaybi yok (gonderilen: 1000, islenen: 1000)
+  ✅ V2 - HTML ciktisi mevcut
+  ✅ V3 - JSON ciktisi mevcut
+  ✅ V4 - CSV ciktisi mevcut
+  ✅ V5 - Metrik raporu mevcut
+  ✅ V6 - Threshold: 80.32 >= 10.00 log/sn
+  ✅ V7 - Consumer hatasiz calisti
+  ✅ V8 - Tum handler'lar en az 1 kez cagrildi
+
+Sonuc: BASARILI
+```
+
+### Ortam Değişkenleri
+
+| Değişken | Varsayılan | Açıklama |
+|----------|-----------|----------|
+| `QUEUE_FILE` | `/shared/logs/log_queue.txt` | Kuyruk dosyası yolu |
+| `OUTPUT_DIR` | `/shared/logs/output` | Consumer çıktı dizini |
+| `STRESS_TEST_LEVELS` | `LIGHT,MEDIUM,HEAVY` | Virgülle ayrılmış test seviyeleri |
+| `STRESS_TEST_QUICK` | `0` | `1` ise sadece LIGHT test çalışır |
+
+---
+
+## 14. Lisans / İletişim
 
 Bu proje, eğitim ve demonstrasyon amaçlı geliştirilmiştir. KVKK uyumlu log yönetimi konseptini göstermek için tasarlanmıştır.
 

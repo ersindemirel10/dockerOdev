@@ -9,6 +9,13 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Consumer kodlarını kopyala
 COPY consumer/ /app/
 
+# Producer ve test kodlarını kopyala (stres testi için)
+COPY producer/ /app/producer/
+COPY tests/ /app/tests/
+
+# PYTHONPATH: producer modülünün tests/stress_test.py'den import edilebilmesi için
+ENV PYTHONPATH=/app
+
 # Ortam değişkenleri
 ENV LOG_DIR=/shared/logs
 ENV QUEUE_FILE=/shared/logs/log_queue.txt
