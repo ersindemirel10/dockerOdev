@@ -1,5 +1,6 @@
 /odev.pdf
 /Ödev.txt
+/.roomodes
 # Docker çalışma zamanı logları
 shared/logs/raw_logs.jsonl
 shared/logs/log_queue.txt

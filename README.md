@@ -375,7 +375,8 @@ Handler'lar, Chain of Responsibility tasarım deseni ile organize edilmiştir. H
 | 2. | **KrediKartiHandler** | Kredi Kartı maskeleme (`\b(?:\d[ -]*?){13,16}\b` → `[KREDI_KARTI_MASKED]`) | [`kredi_karti_handler.py`](consumer/handlers/kredi_karti_handler.py) |
 | 3. | **TelefonHandler** | Telefon maskeleme (`\b0[5-7]\d{2}\s?...` → `[TELEFON_MASKED]`) | [`telefon_handler.py`](consumer/handlers/telefon_handler.py) |
 | 4. | **EpostaHandler** | E-posta maskeleme (`\b[A-Za-z0-9._%+-]+@...` → `[EPOSTA_MASKED]`) | [`eposta_handler.py`](consumer/handlers/eposta_handler.py) |
-| 5. | **RoleEnricherHandler** | Rol bazlı zenginleştirme (seviyeye göre işaretçi ekleme) | [`role_enricher_handler.py`](consumer/handlers/role_enricher_handler.py) |
+| 5. | **KeywordTaggerHandler** | Anahtar kelime bazlı etiketleme (AUTH/FINANS/HATA/UYARI/SISTEM) | [`keyword_tagger_handler.py`](consumer/handlers/keyword_tagger_handler.py) |
+| 6. | **RoleEnricherHandler** | Rol bazlı zenginleştirme (seviyeye göre işaretçi ekleme) | [`role_enricher_handler.py`](consumer/handlers/role_enricher_handler.py) |
 
 #### Rol İşaretçi Atama Mantığı
 
@@ -411,6 +412,13 @@ Gelen ham log satırı
 │ EpostaHandler                   │
 │ E-posta bulursa → [EPOSTA_MASKED]│  zincire iletir
 └──────────┬──────────────────────┘
+           ▼
+┌──────────────────────────────────────────────────────┐
+│ KeywordTaggerHandler (Anahtar Kelime Etiketleme)     │
+│                                                      │
+│  Anahtar kelime bulursa → [TAGS:AUTH,FINANS] ekler   │
+│  Etiketler: AUTH / FINANS / HATA / UYARI / SISTEM    │
+└──────────┬───────────────────────────────────────────┘
            ▼
 ┌──────────────────────────────────────────────────┐
 │ RoleEnricherHandler (Zenginleştirme)             │
@@ -897,13 +905,13 @@ Proje, temel işlevleri tamamlanmış ve çalışır durumdadır:
 - ✅ Strategy Pattern Implementasyonu — Observer'lar içinde format stratejileri ile etkin
 - ✅ Metrik Toplama — `MetricsObserver` ile implemente edildi (seviye bazında sayım)
 - ✅ **Rol Bazlı Zenginleştirme** — [`RoleEnricherHandler`](consumer/handlers/role_enricher_handler.py) ile log seviyesine göre (`[DEBUG]`→SYS_YON, `[INFO]`→DEV, `[WARN]`/`[ERROR]`→GÜV) rol işaretçileri eklenir. Observer'lar yalnızca kendi rollerine ait logları çıktıya yazar (rol bazlı filtreleme).
+- ✅ **Anahtar Kelime Etiketleme (Keyword Tagging)** — [`KeywordTaggerHandler`](consumer/handlers/keyword_tagger_handler.py) ile log içeriğindeki anahtar kelimelere göre otomatik etiketleme (AUTH, FINANS, HATA, UYARI, SISTEM). Etiketler `[TAGS:AUTH,FINANS]` formatında log satırına eklenir, tüm çıktı formatlarında ve metrik raporunda görünür. [`MetricsObserver`](consumer/observer.py) etiket bazlı istatistik toplar.
 - ✅ Docker Compose ile çalıştırma
 
 ### Henüz İmplemente Edilmemiş Özellikler
 
 | Özellik | Açıklama | Planlanan Durum |
 |---------|----------|-----------------|
-| **Anahtar Kelime Etiketleme** | Log içeriğindeki belirli anahtar kelimelere göre otomatik etiketleme | Gelecek sürüm |
 | **Gürültü Filtresi (Noise Filter)** | Gereksiz/siklet log satırlarının filtrelenmesi | Gelecek sürüm |
 | **Stres Testi Scripti** | Yüksek hacimli log üretimi için test scripti | Gelecek sürüm |
 

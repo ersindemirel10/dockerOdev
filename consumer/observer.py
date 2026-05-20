@@ -284,6 +284,24 @@ class MetricsObserver(LogObserver):
         os.makedirs(self.output_dir, exist_ok=True)
         self.metrics_file: str = os.path.join(self.output_dir, 'metrics.txt')
         self._counts: dict = {"INFO": 0, "WARN": 0, "ERROR": 0, "DEBUG": 0, "UNKNOWN": 0}
+        self._tag_counts: dict = {"AUTH": 0, "FINANS": 0, "HATA": 0, "UYARI": 0, "SISTEM": 0, "TAGSIZ": 0}
+
+    @staticmethod
+    def _extract_tags(log_line: str) -> list:
+        """Log satirindaki [TAGS:...] bolumunu ayristirir.
+
+        Args:
+            log_line: Etiketlerin aranacagi log satiri.
+
+        Returns:
+            Etiket adlari listesi (orn. ``['AUTH', 'FINANS']``).
+            Etiket bulunamazsa bos liste doner.
+        """
+        import re
+        match = re.search(r'\[TAGS:([A-Z,]+)\]', log_line)
+        if match:
+            return match.group(1).split(',')
+        return []
 
     def _clean_log_line(self, log_line: str) -> str:
         """Log satirindaki rol isaretcilerini temizler.
@@ -310,6 +328,7 @@ class MetricsObserver(LogObserver):
 
         Tum rollerden gelen loglari sayar (filtreleme yapmaz).
         Rol isaretcilerini temizleyerek sayim yapar.
+        Ayrica etiket bazli istatistik toplar.
 
         Args:
             log_line: Rol isaretcisi eklenmis maskelenmis log satiri.
@@ -320,8 +339,18 @@ class MetricsObserver(LogObserver):
         level = self._extract_level(clean_line)
         self._counts[level] += 1
 
+        # Etiket bazli sayim
+        tags = self._extract_tags(clean_line)
+        if tags:
+            for tag in tags:
+                if tag in self._tag_counts:
+                    self._tag_counts[tag] += 1
+        else:
+            self._tag_counts["TAGSIZ"] += 1
+
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         total = sum(self._counts.values())
+        tag_total = sum(self._tag_counts.values())
 
         with open(self.metrics_file, 'w', encoding='utf-8') as f:
             f.write(f"=== Metrik Raporu ({timestamp}) ===\n")
@@ -331,6 +360,14 @@ class MetricsObserver(LogObserver):
             f.write(f"  ERROR: {self._counts['ERROR']}\n")
             f.write(f"  DEBUG: {self._counts['DEBUG']}\n")
             f.write(f"  DIGER: {self._counts['UNKNOWN']}\n")
+            f.write(f"--- Etiket Dagilimi ---\n")
+            f.write(f"  AUTH  : {self._tag_counts['AUTH']}\n")
+            f.write(f"  FINANS: {self._tag_counts['FINANS']}\n")
+            f.write(f"  HATA  : {self._tag_counts['HATA']}\n")
+            f.write(f"  UYARI : {self._tag_counts['UYARI']}\n")
+            f.write(f"  SISTEM: {self._tag_counts['SISTEM']}\n")
+            f.write(f"  TAGSIZ: {self._tag_counts['TAGSIZ']}\n")
+            f.write(f"  (Toplam etiket: {tag_total})\n")
             f.write("=" * 40 + "\n")
             f.flush()
 
