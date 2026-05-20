@@ -1,2 +1,14 @@
 /odev.pdf
 /Ödev.txt
+# Docker çalışma zamanı logları
+shared/logs/raw_logs.jsonl
+shared/logs/log_queue.txt
+
+# Rol bazlı üretilen dinamik çıktılar
+shared/logs/output/sys_admin/*.html
+shared/logs/output/dev/*.json
+shared/logs/output/guvenlik/*.csv
+shared/logs/output/metrics/*.txt
+
+# Dosya yapısını koruyan .gitkeep dosyalarını hariç tut (Git bunları takip etmeye devam etsin)
+!shared/logs/**/.gitkeep

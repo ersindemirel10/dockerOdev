@@ -114,8 +114,8 @@ body { font-family: monospace; background: #1e1e1e; color: #d4d4d4; padding: 20p
         if not log_line.startswith(self.ROLE_PREFIX):
             return
 
-        # Rol isaretcilerini temizle
-        clean_line = log_line[2:-2].strip()
+        # Rol isaretcilerini koru (HTML entity donusumu yapilmadi, guvenli karakterler {, ~, })
+        clean_line = log_line
 
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         css_class = "info"
@@ -163,8 +163,8 @@ class JsonLogObserver(LogObserver):
         if not log_line.startswith(self.ROLE_PREFIX):
             return
 
-        # Rol isaretcilerini temizle
-        clean_line = log_line[1:-1].strip()
+        # Rol isaretcilerini koru (JSON icinde {, }, <, > guvenli karakterlerdir)
+        clean_line = log_line
 
         import json
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -234,8 +234,8 @@ class CsvLogObserver(LogObserver):
         if not log_line.startswith(self.ROLE_PREFIX):
             return
 
-        # Rol isaretcilerini temizle
-        clean_line = log_line[1:-1].strip()
+        # Rol isaretcilerini koru (CSV icinde <, > guvenli karakterlerdir)
+        clean_line = log_line
 
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         level = self._extract_level(clean_line)
