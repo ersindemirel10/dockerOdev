@@ -9,8 +9,12 @@ class NoiseFilterHandler(BaseLogHandler):
     # Desen bazlı filtreleme için anahtar kelime listesi (case-insensitive)
     # Varsayılan: boş liste. İhtiyaca göre genişletilebilir.
     NOISE_PATTERNS: list[str] = [
-        # Örnek: 'health', 'ping', 'heartbeat', 'alive', 'metric'
-        # Mevcut log şablonlarında bu pattern'ler yoktur, geleceğe dönük
+        # Docker ve sistem seviyesi gürültü desenleri
+        'healthcheck', 'health check', 'ping', 'heartbeat',
+        'container started', 'container stopped',
+        'pulling image', 'image pulled',
+        'network connect', 'network disconnect',
+        'volume mount', 'attaching to',
     ]
 
     def __init__(self,

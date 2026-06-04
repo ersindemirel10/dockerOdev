@@ -114,7 +114,7 @@ def setup_observer(
     """
     Watchdog Observer kurar ve log dizinini izlemeye başlar.
 
-    - Sadece ``.log`` uzantılı dosyalar izlenir.
+    - Sadece ``.jsonl`` uzantılı dosyalar izlenir.
     - Dizin değişiklikleri yok sayılır.
     - :class:`LogEventHandler` kullanılarak yeni log satırları
       kuyruk dosyasına (``log_queue.txt``) yönlendirilir.

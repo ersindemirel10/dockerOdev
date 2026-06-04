@@ -47,6 +47,7 @@ class KeywordTaggerHandler(BaseLogHandler):
         'FINANS': [
             'transfer', 'ödeme', 'payment', 'fatura', 'sipariş',
             'kart', 'bakiye', 'hesap hareket', 'para',
+            'iban', 'swift', 'eft', 'havale', 'miktar',
         ],
         'HATA': [
             'hata', 'error', '404', 'geçersiz', 'başarısız', 'timeout',

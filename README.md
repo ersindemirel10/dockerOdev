@@ -1,7 +1,7 @@
 # KVKK Uyumlu Docker Log Üretim ve İşleme Sistemi
 
 **Docker tabanlı, Producer-Consumer mimarisi ile çalışan, KVKK (Kişisel Verilerin Korunması Kanunu) uyumlu log yönetim sistemi.**  
-Bu sistem; TC kimlik numarası, kredi kartı numarası, telefon ve e-posta gibi hassas kişisel verileri otomatik olarak tespit edip maskeleyerek log güvenliğini sağlar. Maskelenmiş loglar, rol bazlı formatlarda (HTML, JSON, CSV) ve metrik raporu olarak çıktılanır.
+Bu sistem; TC kimlik numarası, kredi kartı numarası, telefon, e-posta, IBAN ve SWIFT gibi hassas kişisel verileri otomatik olarak tespit edip **kısmi maskeleme** ile anonimleştirerek log güvenliğini sağlar. Maskelenmiş loglar, rol bazlı formatlarda (HTML, JSON, CSV) ve metrik raporu olarak çıktılanır.
 
 ---
 
@@ -238,16 +238,19 @@ dockerOdev/
 | `generate_kredi_karti()` | 16 haneli Kredi Kartı No (tire veya boşluklu) | `4532-7891-2345-6789` |
 | `generate_telefon()` | 11 haneli cep telefonu (05XX XXX XX XX) | `0532 123 45 67` |
 | `generate_eposta()` | Türkçe isim/soyisim havuzundan e-posta | `ali.yilmaz@gmail.com` |
+| `generate_iban()` | TR formatında 26 karakterlik IBAN | `TR33 0006 1005 1978 6457 8413 26` |
+| `generate_swift()` | Türk bankası SWIFT/BIC kodu | `AKBKTRIS` |
+| `generate_miktar()` | Para transferi miktarı (50–100.000 TL) | `12,450.75` |
 
 #### Log Şablonları (LOG_TEMPLATES)
 
-Sistemde toplam **15 adet** log şablonu bulunur, 4 seviyeye dağıtılmıştır:
+Sistemde toplam **20 adet** log şablonu bulunur, 4 seviyeye dağıtılmıştır:
 
 | Seviye | Adet | Örnek Şablon |
 |--------|------|--------------|
-| `[INFO]` | 7 | `"Kullanıcı girişi başarılı. TC: {tc}, E-posta: {eposta}"` |
-| `[WARN]` | 3 | `"Ödeme hatası! Kart no: {kart}, Telefon: {telefon}"` |
-| `[ERROR]` | 3 | `"Veritabanı bağlantı hatası. Kullanıcı TC: {tc}"` |
+| `[INFO]` | 9 | `"Kullanıcı girişi başarılı. TC: {tc}, E-posta: {eposta}"` |
+| `[WARN]` | 4 | `"Yüksek tutarlı transfer tespit edildi. IBAN: {iban}, Miktar: {miktar} TL"` |
+| `[ERROR]` | 5 | `"404 ERROR - Sayfa bulunamadı. İstek yapan kullanıcı TC: {tc}"` |
 | `[DEBUG]` | 2 | `"Session oluşturuldu. Kullanıcı: {tc}, Kart son 4 hane: {kart}"` |
 
 Her şablondaki `{tc}`, `{kart}`, `{telefon}`, `{eposta}` placeholder'ları `generate_log_line()` tarafından rastgele verilerle doldurulur.
@@ -595,12 +598,12 @@ notify(masked_line)
 
 Aşağıdaki tablo, her bir hassas veri tipi için kullanılan regex pattern'ini, maskelenmiş halini ve tespit edilen formatları göstermektedir.
 
-| Veri Tipi | Regex Pattern | Maske | Tespit Ettiği Formatlar |
-|-----------|--------------|-------|------------------------|
-| **TC Kimlik No** | `\b[1-9]{1}[0-9]{10}\b` | `[TC_KIMLIK_MASKED]` | 11 haneli, ilk hanesi 1-9 arası (örn: `23456789012`) |
-| **Kredi Kartı No** | `\b(?:\d[ -]*?){13,16}\b` | `[KREDI_KARTI_MASKED]` | 13-16 hane, tireli (`4532-7891-2345-6789`), boşluklu (`4532 7891 2345 6789`) veya bitişik |
-| **Telefon** | `\b0[5-7]\d{2}\s?\d{3}\s?\d{2}\s?\d{2}\b` | `[TELEFON_MASKED]` | 05XX ile başlayan, boşluklu (`0532 123 45 67`) veya boşluksuz (`05321234567`) |
-| **E-posta** | `\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b` | `[EPOSTA_MASKED]` | Standart e-posta formatı (`ali.yilmaz@gmail.com`) |
+| Veri Tipi | Regex Pattern | Maskeleme Formatı | Tespit Ettiği Formatlar |
+|-----------|--------------|-------------------|------------------------|
+| **TC Kimlik No** | `\b[1-9]{1}[0-9]{10}\b` | `12xxxxxxxx1` (ilk 2 + son 1 hane görünür) | 11 haneli, ilk hanesi 1-9 arası (örn: `23456789012`) |
+| **Kredi Kartı No** | `\b(?:\d[ -]*?){13,16}\b` | `5235 xxxx xxxx xxxx` (ilk 4 hane görünür) | 13-16 hane, tireli (`4532-7891-2345-6789`), boşluklu veya bitişik |
+| **Telefon** | `\b0[5-7]\d{2}\s?\d{3}\s?\d{2}\s?\d{2}\b` | `0532 xxx xx 67` (ilk 4 + son 2 hane görünür) | 05XX ile başlayan, boşluklu (`0532 123 45 67`) veya boşluksuz |
+| **E-posta** | `\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b` | `a*******z@gmail.com` (ilk/son karakter + domain görünür) | Standart e-posta formatı (`ali.yilmaz@gmail.com`) |
 
 ### KVKK Uyum Notları
 
@@ -846,11 +849,11 @@ Producer, `raw_logs.jsonl` dosyasına aşağıdaki gibi satırlar yazar:
 [2026-05-19 21:30:00] [INFO] Kullanıcı girişi başarılı. TC: 23456789012, E-posta: ali.yilmaz@gmail.com
 [2026-05-19 21:30:03] [WARN] Ödeme hatası! Kart no: 4532-7891-2345-6789, Telefon: 0532 123 45 67
 [2026-05-19 21:30:06] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 12345678901
-[2026-05-19 21:30:09] [INFO] Hesap oluşturuldu. TC Kimlik: 98765432109, Telefon: 0543 987 65 43, E-posta: ayse.demir@outlook.com
+[2026-05-19 21:30:09] [INFO] Para transferi gerçekleştirildi. Kaynak IBAN: TR33 0006 1005 1978 6457 8413 26, Hedef SWIFT: AKBKTRIS, Miktar: 12,450.75 TL, İşlem yapan TC: 98765432109
 [2026-05-19 21:30:12] [DEBUG] Session oluşturuldu. Kullanıcı: 56789012345, Kart son 4 hane: 1111-2222-3333-4444
-[2026-05-19 21:30:15] [WARN] Şüpheli işlem tespit edildi. Kart: 5500 1234 5678 9012, Kullanıcı TC: 34567890123
-[2026-05-19 21:30:18] [ERROR] Doğrulama başarısız. TC: 78901234567 ile e-posta: mehmet.sahin@yahoo.com eşleşmiyor
-[2026-05-19 21:30:21] [INFO] SMS doğrulama kodu gönderildi: 0505 555 44 33
+[2026-05-19 21:30:15] [WARN] Yüksek tutarlı transfer tespit edildi. IBAN: TR55 0006 4002 3456 7890 1234 56, Miktar: 85,000.00 TL, Kullanıcı telefon: 0543 987 65 43
+[2026-05-19 21:30:18] [ERROR] 404 ERROR - Sayfa bulunamadı. İstek yapan kullanıcı TC: 78901234567, E-posta: mehmet.sahin@yahoo.com
+[2026-05-19 21:30:21] [ERROR] Geçersiz ID ile işlem denemesi. Kullanıcı e-posta: ayse.demir@outlook.com, Telefon: 0505 555 44 33
 [2026-05-19 21:30:24] [INFO] Yeni sipariş oluşturuldu. İletişim: 0532 111 22 33, mustafa.kaya@example.com
 [2026-05-19 21:30:27] [INFO] Fatura kesildi. TC: 11111111111, Kart: 4444-5555-6666-7777
 ```
@@ -861,16 +864,16 @@ Consumer, yukarıdaki satırları aşağıdaki gibi maskeler:
 
 **Konsol Çıktısı** (`[PROCESSED]` prefix ile):
 ```
-[PROCESSED] [2026-05-19 21:30:00] [INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]
-[PROCESSED] [2026-05-19 21:30:03] [WARN] Ödeme hatası! Kart no: [KREDI_KARTI_MASKED], Telefon: [TELEFON_MASKED]
-[PROCESSED] [2026-05-19 21:30:06] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: [TC_KIMLIK_MASKED]
-[PROCESSED] [2026-05-19 21:30:09] [INFO] Hesap oluşturuldu. TC Kimlik: [TC_KIMLIK_MASKED], Telefon: [TELEFON_MASKED], E-posta: [EPOSTA_MASKED]
-[PROCESSED] [2026-05-19 21:30:12] [DEBUG] Session oluşturuldu. Kullanıcı: [TC_KIMLIK_MASKED], Kart son 4 hane: [KREDI_KARTI_MASKED]
-[PROCESSED] [2026-05-19 21:30:15] [WARN] Şüpheli işlem tespit edildi. Kart: [KREDI_KARTI_MASKED], Kullanıcı TC: [TC_KIMLIK_MASKED]
-[PROCESSED] [2026-05-19 21:30:18] [ERROR] Doğrulama başarısız. TC: [TC_KIMLIK_MASKED] ile e-posta: [EPOSTA_MASKED] eşleşmiyor
-[PROCESSED] [2026-05-19 21:30:21] [INFO] SMS doğrulama kodu gönderildi: [TELEFON_MASKED]
-[PROCESSED] [2026-05-19 21:30:24] [INFO] Yeni sipariş oluşturuldu. İletişim: [TELEFON_MASKED], [EPOSTA_MASKED]
-[PROCESSED] [2026-05-19 21:30:27] [INFO] Fatura kesildi. TC: [TC_KIMLIK_MASKED], Kart: [KREDI_KARTI_MASKED]
+[PROCESSED] { [2026-05-19 21:30:00] [INFO] Kullanıcı girişi başarılı. TC: 23xxxxxxxx2, E-posta: a*******z@gmail.com [TAGS:AUTH,SISTEM] }
+[PROCESSED] < [2026-05-19 21:30:03] [WARN] Ödeme hatası! Kart no: 4532 xxxx xxxx xxxx, Telefon: 0532 xxx xx 67 [TAGS:FINANS,UYARI] >
+[PROCESSED] < [2026-05-19 21:30:06] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 12xxxxxxxx1 [TAGS:HATA] >
+[PROCESSED] { [2026-05-19 21:30:09] [INFO] Para transferi gerçekleştirildi. Kaynak IBAN: TR33 0006 1005 1978 6457 8413 26, Hedef SWIFT: AKBKTRIS, Miktar: 12,450.75 TL, İşlem yapan TC: 98xxxxxxxx9 [TAGS:FINANS] }
+[PROCESSED] {~ [2026-05-19 21:30:12] [DEBUG] Session oluşturuldu. Kullanıcı: 56xxxxxxxx5, Kart son 4 hane: 1111 xxxx xxxx xxxx [TAGS:SISTEM] ~}
+[PROCESSED] < [2026-05-19 21:30:15] [WARN] Yüksek tutarlı transfer tespit edildi. IBAN: TR55 0006 4002 3456 7890 1234 56, Miktar: 85,000.00 TL, Kullanıcı telefon: 0543 xxx xx 43 [TAGS:FINANS,UYARI] >
+[PROCESSED] < [2026-05-19 21:30:18] [ERROR] 404 ERROR - Sayfa bulunamadı. İstek yapan kullanıcı TC: 78xxxxxxxx7, E-posta: m*****n@yahoo.com [TAGS:HATA] >
+[PROCESSED] < [2026-05-19 21:30:21] [ERROR] Geçersiz ID ile işlem denemesi. Kullanıcı e-posta: a*******r@outlook.com, Telefon: 0505 xxx xx 33 [TAGS:HATA] >
+[PROCESSED] { [2026-05-19 21:30:24] [INFO] Yeni sipariş oluşturuldu. İletişim: 0532 xxx xx 33, m*******a@example.com [TAGS:FINANS] }
+[PROCESSED] { [2026-05-19 21:30:27] [INFO] Fatura kesildi. TC: 11xxxxxxxx1, Kart: 4444 xxxx xxxx xxxx [TAGS:FINANS] }
 ```
 
 **HTML Çıktısı** (`output/sys_admin/logs.html`):
@@ -906,20 +909,24 @@ body { font-family: monospace; background: #1e1e1e; color: #d4d4d4; }
 Her satır, timestamp ve level alanlarıyla zenginleştirilmiş bir JSON objesidir (JSON Lines formatı).
 
 ```json
-{"timestamp": "2026-05-19 21:30:00", "message": "[INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]", "level": "INFO"}
-{"timestamp": "2026-05-19 21:30:03", "message": "[WARN] Ödeme hatası! Kart no: [KREDI_KARTI_MASKED], Telefon: [TELEFON_MASKED]", "level": "WARN"}
-{"timestamp": "2026-05-19 21:30:06", "message": "[ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: [TC_KIMLIK_MASKED]", "level": "ERROR"}
+{"timestamp": "2026-05-19 21:30:00", "message": "{ [INFO] Kullanıcı girişi başarılı. TC: 23xxxxxxxx2, E-posta: a*******z@gmail.com [TAGS:AUTH,SISTEM] }", "level": "INFO"}
+{"timestamp": "2026-05-19 21:30:09", "message": "{ [INFO] Para transferi gerçekleştirildi. Kaynak IBAN: TR33 0006 1005 1978 6457 8413 26, Hedef SWIFT: AKBKTRIS, Miktar: 12,450.75 TL, İşlem yapan TC: 98xxxxxxxx9 [TAGS:FINANS] }", "level": "INFO"}
+{"timestamp": "2026-05-19 21:30:27", "message": "{ [INFO] Fatura kesildi. TC: 11xxxxxxxx1, Kart: 4444 xxxx xxxx xxxx [TAGS:FINANS] }", "level": "INFO"}
 ```
+
+> **Not:** JSON çıktısı yalnızca DEV (Geliştirici) rolüne ait `[INFO]` loglarını içerir. `[WARN]` ve `[ERROR]` logları güvenlik rolüne aittir ve CSV çıktısında yer alır.
 
 **CSV Çıktısı** (`output/guvenlik/logs.csv`):
 Timestamp, level ve message sütunlarından oluşan CSV formatı (CSV enjeksiyonuna karşı mesaj alanı quote içine alınır).
 
 ```csv
 timestamp,level,message
-"2026-05-19 21:30:00","INFO","[INFO] Kullanıcı girişi başarılı. TC: [TC_KIMLIK_MASKED], E-posta: [EPOSTA_MASKED]"
-"2026-05-19 21:30:03","WARN","[WARN] Ödeme hatası! Kart no: [KREDI_KARTI_MASKED], Telefon: [TELEFON_MASKED]"
-"2026-05-19 21:30:06","ERROR","[ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: [TC_KIMLIK_MASKED]"
+"2026-05-19 21:30:03","WARN","< [WARN] Ödeme hatası! Kart no: 4532 xxxx xxxx xxxx, Telefon: 0532 xxx xx 67 [TAGS:FINANS,UYARI] >"
+"2026-05-19 21:30:06","ERROR","< [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 12xxxxxxxx1 [TAGS:HATA] >"
+"2026-05-19 21:30:18","ERROR","< [ERROR] 404 ERROR - Sayfa bulunamadı. İstek yapan kullanıcı TC: 78xxxxxxxx7, E-posta: m*****n@yahoo.com [TAGS:HATA] >"
 ```
+
+> **Not:** CSV çıktısı yalnızca GÜV (Güvenlik) rolüne ait `[WARN]` ve `[ERROR]` loglarını içerir.
 
 **Metrik Raporu** (`output/metrics/metrics.txt`):
 Her log satırı işlendiğinde güncellenen, canlı metrik raporu.

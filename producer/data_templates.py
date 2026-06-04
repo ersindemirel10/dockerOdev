@@ -137,6 +137,70 @@ def generate_eposta() -> str:
     return f"{local_part}@{domain}"
 
 
+def generate_iban() -> str:
+    """
+    Türkiye formatında rastgele bir IBAN numarası üretir.
+
+    Format: TRXX XXXX XXXX XXXX XXXX XXXX XX (26 karakter)
+    - 'TR' ülke kodu ile başlar.
+    - 2 haneli kontrol kodu.
+    - 5 haneli banka kodu.
+    - 1 haneli rezerv.
+    - 16 haneli hesap numarası.
+
+    NOT: Tamamen uydurma verilerdir, gerçek IBAN değildir.
+
+    Returns:
+        str: IBAN numarası (örn. "TR33 0006 1005 1978 6457 8413 26")
+    """
+    check = str(random.randint(10, 99))
+    bank_codes = ['00061', '00064', '00062', '00046', '00010', '00015', '00099']
+    bank = random.choice(bank_codes)
+    reserve = str(random.randint(0, 9))
+    account = ''.join(str(random.randint(0, 9)) for _ in range(16))
+    raw = f"TR{check}{bank}{reserve}{account}"
+    # 4'lu gruplara ayır
+    formatted = ' '.join(raw[i:i+4] for i in range(0, len(raw), 4))
+    return formatted
+
+
+def generate_swift() -> str:
+    """
+    Rastgele bir SWIFT/BIC kodu üretir.
+
+    Türkiye'deki büyük bankaların SWIFT kodlarından rastgele seçer.
+    NOT: Tamamen örnek amaçlıdır.
+
+    Returns:
+        str: SWIFT kodu (örn. "AKBKTRIS")
+    """
+    swift_codes = [
+        'AKBKTRIS',   # Akbank
+        'ISBKTRIS',   # İş Bankası
+        'GARBTRIS',   # Garanti BBVA
+        'YAPITRIS',   # Yapı Kredi
+        'QNBKTRIS',   # QNB Finansbank
+        'TCZBTRIS',   # Ziraat Bankası
+        'TVBATRIS',   # Vakıfbank
+        'HABORTR1',   # Halkbank
+    ]
+    return random.choice(swift_codes)
+
+
+def generate_miktar() -> str:
+    """
+    Rastgele bir para transferi miktarı üretir.
+
+    Miktar 50.00 ile 100000.00 TL arasında rastgele seçilir.
+
+    Returns:
+        str: Para miktarı (örn. "12,450.75")
+    """
+    amount = random.uniform(50, 100000)
+    return f"{amount:,.2f}"
+
+
+
 # =============================================================================
 # 2. LOG MESAJ ŞABLONLARI (Log Message Templates)
 # =============================================================================
@@ -164,6 +228,15 @@ LOG_TEMPLATES: List[str] = [
     # Debug seviyesi şablonlar
     "[DEBUG] Session oluşturuldu. Kullanıcı: {tc}, Kart son 4 hane: {kart}",
     "[DEBUG] API çağrısı yapıldı. Kullanıcı: {tc}",
+
+    # Finansal (Transaction) log şablonları
+    "[INFO] Para transferi gerçekleştirildi. Kaynak IBAN: {iban}, Hedef SWIFT: {swift}, Miktar: {miktar} TL, İşlem yapan TC: {tc}",
+    "[INFO] EFT işlemi başarılı. Gönderen IBAN: {iban}, Alıcı SWIFT: {swift}, Tutar: {miktar} TL",
+    "[WARN] Yüksek tutarlı transfer tespit edildi. IBAN: {iban}, Miktar: {miktar} TL, Kullanıcı telefon: {telefon}",
+
+    # Hata (Error) log şablonları — 404 ve geçersiz ID
+    "[ERROR] 404 ERROR - Sayfa bulunamadı. İstek yapan kullanıcı TC: {tc}, E-posta: {eposta}",
+    "[ERROR] Geçersiz ID ile işlem denemesi. Kullanıcı e-posta: {eposta}, Telefon: {telefon}",
 ]
 
 
@@ -195,6 +268,9 @@ def generate_log_line() -> str:
         kart=generate_kredi_karti(),
         telefon=generate_telefon(),
         eposta=generate_eposta(),
+        iban=generate_iban(),
+        swift=generate_swift(),
+        miktar=generate_miktar(),
     )
 
     # Zaman damgası ekle

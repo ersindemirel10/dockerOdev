@@ -7,7 +7,7 @@ services:
       dockerfile: producer/Dockerfile
     container_name: log_producer
     volumes:
-      - ./shared/logs:/shared/logs
+      - shared_logs:/shared/logs
     environment:
       - LOG_DIR=/shared/logs
       - LOG_FILE=raw_logs.jsonl
@@ -22,7 +22,7 @@ services:
       dockerfile: consumer/Dockerfile
     container_name: log_consumer
     volumes:
-      - ./shared/logs:/shared/logs
+      - shared_logs:/shared/logs
     environment:
       - LOG_DIR=/shared/logs
       - QUEUE_FILE=/shared/logs/log_queue.txt
@@ -41,6 +41,10 @@ services:
     restart: unless-stopped
     networks:
       - log_network
+
+volumes:
+  shared_logs:
+    driver: local
 
 networks:
   log_network:
