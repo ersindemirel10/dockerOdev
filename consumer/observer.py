@@ -1,4 +1,5 @@
 import os
+import time
 import json
 import html
 import re
@@ -180,6 +181,7 @@ class MetricsObserver(BaseFileObserver):
         self._counts: dict = {"INFO": 0, "WARN": 0, "ERROR": 0, "DEBUG": 0, "UNKNOWN": 0}
         self._tag_counts: dict = {"AUTH": 0, "FINANS": 0, "HATA": 0, "UYARI": 0, "SISTEM": 0, "TAGSIZ": 0}
         self._noise_filtered: int = 0
+        self._last_write_time: float = 0.0
         
     def on_noise_filtered(self, original_line: str) -> None:
         self._noise_filtered += 1
@@ -196,11 +198,17 @@ class MetricsObserver(BaseFileObserver):
         else:
             self._tag_counts["TAGSIZ"] += 1
             
+        now = time.time()
+        if now - self._last_write_time < 0.5:
+            return
+        self._last_write_time = now
+
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         total = sum(self._counts.values())
         tag_total = sum(self._tag_counts.values())
         
-        with open(self.output_file, 'w', encoding='utf-8') as f: # Metrikler overwrite edilir (son durumu tutar)
+        tmp_file = self.output_file + '.tmp'
+        with open(tmp_file, 'w', encoding='utf-8') as f:
             f.write(f"=== Metrik Raporu ({timestamp}) ===\n")
             f.write(f"Toplam islenen log: {total}\n")
             f.write(f"  INFO : {self._counts['INFO']}\n")
@@ -218,4 +226,4 @@ class MetricsObserver(BaseFileObserver):
             f.write(f"  TAGSIZ: {self._tag_counts['TAGSIZ']}\n")
             f.write(f"  (Toplam etiket: {tag_total})\n")
             f.write("=" * 40 + "\n")
-            f.flush()
+        os.replace(tmp_file, self.output_file)

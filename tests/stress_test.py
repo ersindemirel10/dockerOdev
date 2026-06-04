@@ -579,7 +579,12 @@ class StressTestRunner:
             'raw_text': '',
         }
 
-        if not os.path.exists(metrics_file):
+        for retry in range(5):
+            if os.path.exists(metrics_file) and os.path.getsize(metrics_file) > 0:
+                break
+            if retry < 4:
+                time.sleep(0.2)
+        else:
             return result
 
         try:

@@ -1,10 +1,11 @@
 {
   "test_metadata": {
-    "timestamp": "2026-05-20T19:55:04.118207",
-    "test_duration_seconds": 73.03,
+    "timestamp": "2026-06-04T19:40:30.620446",
+    "test_duration_seconds": 119.32,
     "levels_tested": [
       "LIGHT",
-      "MEDIUM"
+      "MEDIUM",
+      "HEAVY"
     ],
     "producer_module_available": true
   },
@@ -13,82 +14,119 @@
       "level": "LIGHT",
       "target_count": 1000,
       "total_injected": 1000,
-      "total_processed": 1006,
-      "total_noise_filtered": 0,
-      "processing_time_ms": 19289.55888748169,
-      "throughput_logs_per_sec": 52.15,
-      "filter_ratio": 0.0,
+      "total_processed": 1012,
+      "total_noise_filtered": 97,
+      "processing_time_ms": 7623.558521270752,
+      "throughput_logs_per_sec": 132.75,
+      "filter_ratio": 0.097,
       "level_distribution": {
-        "INFO": 451,
-        "WARN": 226,
-        "ERROR": 190,
-        "DEBUG": 139,
+        "INFO": 520,
+        "WARN": 225,
+        "ERROR": 267,
+        "DEBUG": 0,
         "UNKNOWN": 0
       },
       "tag_distribution": {
-        "AUTH": 340,
-        "FINANS": 390,
-        "HATA": 334,
-        "UYARI": 82,
-        "SISTEM": 278,
+        "AUTH": 277,
+        "FINANS": 440,
+        "HATA": 380,
+        "UYARI": 53,
+        "SISTEM": 149,
         "TAGSIZ": 0
       },
       "output_file_sizes": {
-        "sys_admin/logs.html": 30436,
-        "dev/logs.json": 464430,
-        "guvenlik/logs.csv": 68184,
-        "metrics/metrics.txt": 327
+        "sys_admin/logs.html": 329625,
+        "dev/logs.json": 9551938,
+        "guvenlik/logs.csv": 5944666,
+        "metrics/metrics.txt": 328
       },
-      "avg_time_per_log_ms": 19.17,
+      "avg_time_per_log_ms": 7.53,
       "validations_passed": 8,
       "validations_total": 8,
       "errors": [],
-      "start_timestamp": "2026-05-20T19:53:44.614762",
-      "end_timestamp": "2026-05-20T19:54:04.183740"
+      "start_timestamp": "2026-06-04T19:38:16.831561",
+      "end_timestamp": "2026-06-04T19:38:24.770463"
     },
     {
       "level": "MEDIUM",
       "target_count": 5000,
       "total_injected": 5000,
-      "total_processed": 5014,
-      "total_noise_filtered": 0,
-      "processing_time_ms": 53737.454891204834,
-      "throughput_logs_per_sec": 93.31,
-      "filter_ratio": 0.0,
+      "total_processed": 4974,
+      "total_noise_filtered": 546,
+      "processing_time_ms": 37569.944620132446,
+      "throughput_logs_per_sec": 132.39,
+      "filter_ratio": 0.1092,
       "level_distribution": {
-        "INFO": 2368,
-        "WARN": 973,
-        "ERROR": 984,
-        "DEBUG": 689,
+        "INFO": 2502,
+        "WARN": 1086,
+        "ERROR": 1386,
+        "DEBUG": 0,
         "UNKNOWN": 0
       },
       "tag_distribution": {
-        "AUTH": 1672,
-        "FINANS": 1944,
-        "HATA": 1647,
-        "UYARI": 310,
-        "SISTEM": 1409,
+        "AUTH": 1372,
+        "FINANS": 2235,
+        "HATA": 1944,
+        "UYARI": 257,
+        "SISTEM": 610,
         "TAGSIZ": 0
       },
       "output_file_sizes": {
-        "sys_admin/logs.html": 179781,
-        "dev/logs.json": 910105,
-        "guvenlik/logs.csv": 387158,
-        "metrics/metrics.txt": 335
+        "sys_admin/logs.html": 329625,
+        "dev/logs.json": 10227978,
+        "guvenlik/logs.csv": 6409939,
+        "metrics/metrics.txt": 334
       },
-      "avg_time_per_log_ms": 10.72,
+      "avg_time_per_log_ms": 7.55,
       "validations_passed": 8,
       "validations_total": 8,
       "errors": [],
-      "start_timestamp": "2026-05-20T19:54:09.184593",
-      "end_timestamp": "2026-05-20T19:55:04.115270"
+      "start_timestamp": "2026-06-04T19:38:29.769768",
+      "end_timestamp": "2026-06-04T19:39:08.723180"
+    },
+    {
+      "level": "HEAVY",
+      "target_count": 10000,
+      "total_injected": 10000,
+      "total_processed": 9826,
+      "total_noise_filtered": 1083,
+      "processing_time_ms": 74127.96759605408,
+      "throughput_logs_per_sec": 132.55,
+      "filter_ratio": 0.1083,
+      "level_distribution": {
+        "INFO": 4945,
+        "WARN": 2205,
+        "ERROR": 2676,
+        "DEBUG": 0,
+        "UNKNOWN": 0
+      },
+      "tag_distribution": {
+        "AUTH": 2747,
+        "FINANS": 4430,
+        "HATA": 3762,
+        "UYARI": 565,
+        "SISTEM": 1213,
+        "TAGSIZ": 0
+      },
+      "output_file_sizes": {
+        "sys_admin/logs.html": 329625,
+        "dev/logs.json": 11482404,
+        "guvenlik/logs.csv": 7280590,
+        "metrics/metrics.txt": 338
+      },
+      "avg_time_per_log_ms": 7.54,
+      "validations_passed": 8,
+      "validations_total": 8,
+      "errors": [],
+      "start_timestamp": "2026-06-04T19:39:13.723921",
+      "end_timestamp": "2026-06-04T19:40:30.618708"
     }
   ],
   "summary": {
-    "total_levels_run": 2,
+    "total_levels_run": 3,
     "all_validations_passed": true,
-    "highest_throughput_logs_per_sec": 93.31,
-    "lowest_avg_time_per_log_ms": 10.72,
+    "highest_throughput_logs_per_sec": 132.75,
+    "lowest_avg_time_per_log_ms": 7.53,
     "notes": "Tum test seviyeleri basariyla tamamlandi."
   }
 }

@@ -7,7 +7,7 @@ services:
       dockerfile: producer/Dockerfile
     container_name: log_producer
     volumes:
-      - shared_logs:/shared/logs
+      - ./shared/logs:/shared/logs
     environment:
       - LOG_DIR=/shared/logs
       - LOG_FILE=raw_logs.jsonl
@@ -22,7 +22,7 @@ services:
       dockerfile: consumer/Dockerfile
     container_name: log_consumer
     volumes:
-      - shared_logs:/shared/logs
+      - ./shared/logs:/shared/logs
     environment:
       - LOG_DIR=/shared/logs
       - QUEUE_FILE=/shared/logs/log_queue.txt
@@ -32,7 +32,7 @@ services:
       - NOISE_FILTER_ENABLED=true
       - NOISE_FILTER_DEDUP_WINDOW=60
       - NOISE_FILTER_MAX_DUPLICATES=5
-      - NOISE_FILTER_FILTER_DEBUG=false
+      - NOISE_FILTER_FILTER_DEBUG=true
       # Stres Testi Konfigürasyonu
       - STRESS_TEST_LEVELS=LIGHT,MEDIUM,HEAVY
       - STRESS_TEST_QUICK=0
@@ -41,10 +41,6 @@ services:
     restart: unless-stopped
     networks:
       - log_network
-
-volumes:
-  shared_logs:
-    driver: local
 
 networks:
   log_network:
