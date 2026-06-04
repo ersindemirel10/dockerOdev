@@ -166,6 +166,10 @@ class JsonLogObserver(LogObserver):
         self.output_dir: str = os.path.join(output_dir, 'dev')
         os.makedirs(self.output_dir, exist_ok=True)
         self.output_file: str = os.path.join(self.output_dir, 'logs.json')
+        # B4: Dosyayi hemen olustur (ilk update() beklenmez)
+        if not os.path.exists(self.output_file):
+            with open(self.output_file, 'w', encoding='utf-8') as f:
+                pass
 
     def update(self, log_line: str) -> None:
         """DEV rolune ait loglari JSON formatinda ekler.
@@ -297,6 +301,10 @@ class MetricsObserver(LogObserver):
         self.output_dir: str = os.path.join(output_dir, 'metrics')
         os.makedirs(self.output_dir, exist_ok=True)
         self.metrics_file: str = os.path.join(self.output_dir, 'metrics.txt')
+        # B4: Dosyayi hemen olustur (ilk update() beklenmez)
+        if not os.path.exists(self.metrics_file):
+            with open(self.metrics_file, 'w', encoding='utf-8') as f:
+                pass
         self._counts: dict = {"INFO": 0, "WARN": 0, "ERROR": 0, "DEBUG": 0, "UNKNOWN": 0}
         self._tag_counts: dict = {"AUTH": 0, "FINANS": 0, "HATA": 0, "UYARI": 0, "SISTEM": 0, "TAGSIZ": 0}
         self._noise_filtered: int = 0  # Gürültü filtresine takılan log sayısı

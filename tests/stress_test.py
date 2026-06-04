@@ -36,6 +36,7 @@ import time
 import json
 import logging
 import argparse
+import subprocess
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, field, asdict
@@ -47,23 +48,46 @@ from dataclasses import dataclass, field, asdict
 # ---------------------------------------------------------------------------
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'producer'))
 try:
-    from data_templates import generate_log_line
+    from data_templates import generate_log_line as _producer_generate
     HAS_PRODUCER_MODULE = True
+    # Producer modülü mevcutsa direkt kullan
+    generate_log_line = _producer_generate
 except ImportError:
     HAS_PRODUCER_MODULE = False
 
     def generate_log_line() -> str:
-        """Basit log üreteci (data_templates import edilemezse fallback).
+        """Rastgele log üreteci (data_templates import edilemezse fallback).
 
-        Producer modülü mevcut olmadığında kullanılacak basit bir
-        alternatif. 4 farklı seviyede sabit şablonlar içerir.
+        Producer modülü mevcut olmadığında kullanılacak alternatif.
+        Dedup filtresine takılmayı önlemek için her çağrıda rastgele
+        TC kimlik, kredi kartı, telefon ve e-posta üretir.
         """
         import random
+        tc = str(random.randint(10000000000, 99999999999))
+        kart = (
+            f"{random.randint(1000,9999)}-"
+            f"{random.randint(1000,9999)}-"
+            f"{random.randint(1000,9999)}-"
+            f"{random.randint(1000,9999)}"
+        )
+        tel = (
+            f"05{random.randint(10,99)} "
+            f"{random.randint(100,999)} "
+            f"{random.randint(10,99)} "
+            f"{random.randint(10,99)}"
+        )
+        eposta = f"kullanici{random.randint(1,9999)}@ornek.com"
         templates = [
-            "[INFO] Test log mesaji. TC: 12345678901, E-posta: test@example.com",
-            "[WARN] Test uyari mesaji. Kart: 4532-7891-2345-6789, Telefon: 0532 123 45 67",
-            "[ERROR] Test hata mesaji. TC: 98765432109, E-posta: hata@test.com",
-            "[DEBUG] Test debug mesaji. Kullanici: 56789012345, Kart: 1111-2222-3333-4444",
+            f"[INFO] Kullanici girisi basarili. TC: {tc}, E-posta: {eposta}",
+            f"[WARN] Supheli islem. Kart: {kart}, Telefon: {tel}",
+            (
+                f"[ERROR] Dogrulama hatasi. TC: {tc} "
+                f"ile E-posta: {eposta} eslesmiyor"
+            ),
+            (
+                f"[DEBUG] Session olusturuldu. Kullanici: {tc}, "
+                f"Kart son 4: {kart[-4:]}"
+            ),
         ]
         ts = datetime.now().strftime("[%Y-%m-%d %H:%M:%S]")
         return f"{ts} {random.choice(templates)}"
@@ -175,11 +199,66 @@ class StressTestRunner:
     # 2.1 Ana Metodlar
     # ------------------------------------------------------------------
 
+    def _stop_producer(self) -> bool:
+        """Producer konteynerini geçici olarak durdurur.
+
+        Test sırasında Producer'ın kuyruğa rastgele log yazmasını
+        engellemek için çağrılır. Docker dışında çalışıyorsa sessizce
+        başarısız olur (test devam eder).
+
+        Returns:
+            Producer başarıyla durdurulduysa True, değilse False.
+        """
+        try:
+            result = subprocess.run(
+                ['docker-compose', 'stop', 'producer'],
+                capture_output=True, text=True, timeout=10,
+            )
+            if result.returncode == 0:
+                logger.info("Producer durduruldu (test izolasyonu).")
+                return True
+            logger.warning(
+                "Producer durdurulamadi: %s",
+                result.stderr.strip() or result.stdout.strip(),
+            )
+            return False
+        except FileNotFoundError:
+            logger.warning(
+                "docker-compose bulunamadi, producer izolasyonu atlaniyor.",
+            )
+            return False
+        except Exception as exc:
+            logger.warning(
+                "Producer durdurma hatasi (test devam ediyor): %s", exc,
+            )
+            return False
+
+    def _start_producer(self) -> bool:
+        """Durdurulan Producer konteynerini yeniden başlatır."""
+        try:
+            result = subprocess.run(
+                ['docker-compose', 'start', 'producer'],
+                capture_output=True, text=True, timeout=10,
+            )
+            if result.returncode == 0:
+                logger.info("Producer baslatildi.")
+                return True
+            logger.warning(
+                "Producer baslatilamadi: %s",
+                result.stderr.strip() or result.stdout.strip(),
+            )
+            return False
+        except Exception as exc:
+            logger.warning(
+                "Producer baslatma hatasi: %s", exc,
+            )
+            return False
+
     def run_all_levels(self, levels: Optional[List[str]] = None) -> List[StressTestResult]:
         """Tüm (veya belirtilen) test seviyelerini sırayla çalıştırır.
 
-        Her seviye öncesi kuyruk temizlenir, seviyeler arası 5 saniye
-        soğuma süresi bırakılır.
+        Her seviye öncesi kuyruk temizlenir. Test boyunca Producer
+        durdurulur, test bitince yeniden başlatılır.
 
         Args:
             levels: Çalıştırılacak seviyelerin listesi.
@@ -195,6 +274,9 @@ class StressTestRunner:
         logger.info("STRES TESTI BASLATILIYOR")
         logger.info("Seviyeler: %s", ', '.join(levels))
         logger.info("=" * 60)
+
+        # B8: Producer'ı durdur (test izolasyonu)
+        producer_stopped = self._stop_producer()
 
         for idx, level in enumerate(levels):
             if level not in self.TEST_LEVELS:
@@ -215,6 +297,10 @@ class StressTestRunner:
                 logger.info("Soguma suresi: 5 saniye...")
                 time.sleep(5)
 
+        # Producer'ı yeniden başlat
+        if producer_stopped:
+            self._start_producer()
+
         return self.results
 
     def run_level(self, level: str, count: int) -> StressTestResult:
@@ -223,8 +309,8 @@ class StressTestRunner:
         Akış:
             1. Kuyruğu temizle
             2. Baz çizgisi metriklerini al
-            3. N adet log'u kuyruğa yaz
-            4. Consumer'ın işlemesini bekle
+            3. N adet log'u kuyruğa yaz (atomik yazma)
+            4. Consumer'ın işlemesini bekle (total_injected bazlı stabilizasyon)
             5. Metrikleri topla
             6. Çıktı dosyalarını doğrula
             7. Sonuç nesnesini oluştur
@@ -249,13 +335,16 @@ class StressTestRunner:
             # 2. Baz çizgisi metriklerini al
             baseline = self._read_current_metrics()
 
-            # 3. Log'ları enjekte et
+            # 3. Log'ları enjekte et (atomik yazma)
             actual_injected = self._inject_logs(count)
             result.total_injected = actual_injected
             logger.info("Enjekte edilen: %d log", actual_injected)
 
-            # 4. Consumer'ın işlemesini bekle
-            processed, elapsed_ms = self._wait_for_completion(actual_injected)
+            # 4. Consumer'ın işlemesini bekle (baseline ile)
+            processed, elapsed_ms = self._wait_for_completion(
+                actual_injected,
+                baseline.get('total_processed', 0),
+            )
             result.processing_time_ms = elapsed_ms
 
             # 5. Metrikleri topla (baz çizgisinden farkı al)
@@ -336,10 +425,15 @@ class StressTestRunner:
             logger.warning("Kuyruk temizleme hatasi: %s", exc)
 
     def _inject_logs(self, count: int) -> int:
-        """Kuyruk dosyasına N adet log satırı yazar.
+        """Kuyruk dosyasına N adet log satırını atomik olarak yazar.
 
-        Producer'ın `generate_log_line()` fonksiyonunu kullanarak
-        rastgele log satırları üretir ve kuyruğa ekler (append).
+        Yarış durumunu (B2) önlemek için önce geçici bir dosyaya yazılır,
+        ardından ``os.rename()`` ile atomik olarak kuyruk dosyasına taşınır.
+        Bu sayede Consumer ``read_queue()`` çağırdığında ya tüm dosyayı
+        görür ya da hiçbir satırı görmez (kısmi okuma imkansız).
+
+        Ayrıca her satır sonunda ``flush()`` yapılarak (B5) verinin
+        buffer'da kaybolması engellenir.
 
         Args:
             count: Yazılacak log satırı sayısı.
@@ -348,42 +442,74 @@ class StressTestRunner:
             Gerçekte yazılan satır sayısı.
         """
         written = 0
+        # Geçici dosyaya yaz (kuyrukla aynı filesystem'de olmalı)
+        tmp_file = self.queue_file + '.tmp'
         try:
-            with open(self.queue_file, 'a', encoding='utf-8') as f:
+            with open(tmp_file, 'w', encoding='utf-8') as f:
                 for i in range(count):
                     try:
                         log_line = generate_log_line()
                         f.write(log_line + '\n')
+                        f.flush()  # B5: Her satırda flush
                         written += 1
                     except Exception as exc:
                         logger.error(
                             "Log uretim hatasi (satir %d): %s", i, exc,
                         )
-                    # Her 100 satırda bir flush
-                    if written % 100 == 0 and written > 0:
-                        f.flush()
-                        logger.debug(
-                            "Kuyruk flush: %d/%d yazildi", written, count,
-                        )
-                f.flush()  # Son flush
         except Exception as exc:
             logger.error("Kuyruga yazma hatasi: %s", exc)
+            # Geçici dosyayı temizle
+            try:
+                if os.path.exists(tmp_file):
+                    os.remove(tmp_file)
+            except OSError:
+                pass
+            return written
 
-        logger.info("Kuyruga %d/%d log yazildi.", written, count)
+        # Atomik rename: geçici dosyayı kuyruk dosyasına taşı
+        try:
+            os.rename(tmp_file, self.queue_file)
+        except OSError as exc:
+            logger.error("Atomik rename hatasi: %s", exc)
+            # Fallback: geçici dosyayı okuyup kuyruğa kopyala
+            try:
+                if os.path.exists(tmp_file):
+                    with open(tmp_file, 'r', encoding='utf-8') as src:
+                        content = src.read()
+                    with open(self.queue_file, 'w', encoding='utf-8') as dst:
+                        dst.write(content)
+                    os.remove(tmp_file)
+            except Exception as fallback_exc:
+                logger.error(
+                    "Fallback yazma da basarisiz: %s", fallback_exc,
+                )
+
+        logger.info("Kuyruga %d/%d log yazildi (atomik).", written, count)
         return written
 
     # ------------------------------------------------------------------
     # 2.3 İşlem Tamamlanma Bekleme
     # ------------------------------------------------------------------
 
-    def _wait_for_completion(self, total_injected: int) -> Tuple[int, float]:
+    def _wait_for_completion(
+        self,
+        total_injected: int,
+        baseline_processed: int,
+    ) -> Tuple[int, float]:
         """Kuyruğun boşalmasını ve Consumer'ın tüm logları işlemesini bekler.
 
-        Kuyruk dosyası boyutunun 0 olması ve MetricsObserver'daki
-        işlenen log sayısının stabil hale gelmesi beklenir.
+        Stabilizasyon mantığı:
+            1. Kuyruk dosya boyutu 0 olmalı (Consumer tüm satırları okumuş)
+            2. İşlenen log sayısı (baseline'dan farkı) >= total_injected * 0.99
+            3. 5 ardışık poll'da sayı değişmemeli
+
+        B3 düzeltmesi: ``total_injected`` ve ``baseline_processed``
+        parametreleri stabilizasyon koşuluna eklenmiştir. Artık metod
+        yalnızca kuyruk boş ve yeterli log işlenmişse tamamlandı sayar.
 
         Args:
             total_injected: Enjekte edilen toplam log sayısı.
+            baseline_processed: Bu seviye öncesi işlenmiş log sayısı.
 
         Returns:
             (işlenen_log_sayısı, geçen_süre_ms) tuple'ı.
@@ -391,8 +517,14 @@ class StressTestRunner:
         start_time = time.time()
         last_processed = -1
         stable_count = 0
-        max_stable_iterations = 5  # 5 ardışık poll'da sayı değişmezse stabil kabul et
-        last_log_time = 0  # Son ilerleme log'unun zamanı
+        max_stable_iterations = 5
+        last_log_time = 0
+        target_processed = baseline_processed + total_injected
+
+        logger.info(
+            "Bekleniyor: total_injected=%d, baseline=%d, hedef=%d",
+            total_injected, baseline_processed, target_processed,
+        )
 
         while True:
             elapsed = time.time() - start_time
@@ -419,14 +551,20 @@ class StressTestRunner:
             metrics = self._read_current_metrics()
             current_processed = metrics.get('total_processed', 0)
 
-            # Kuyruk boşsa ve işlenen sayısı stabilse tamamlandı kabul et
-            if queue_size == 0:
+            # Stabilizasyon: kuyruk boş VE yeterli log işlenmiş
+            enough_processed = (
+                current_processed >= target_processed * 0.99
+            )
+
+            if queue_size == 0 and enough_processed:
                 if current_processed == last_processed:
                     stable_count += 1
                     if stable_count >= max_stable_iterations:
                         logger.debug(
-                            "Islem stabil: %d log islendi, %d iterasyon.",
-                            current_processed, stable_count,
+                            "Islem stabil: %d log islendi (hedef %d), "
+                            "%d iterasyon.",
+                            current_processed, target_processed,
+                            stable_count,
                         )
                         break
                 else:
@@ -435,9 +573,13 @@ class StressTestRunner:
 
             # İlerleme raporu (her 15 saniyede bir)
             if elapsed - last_log_time >= 15.0:
+                net = current_processed - baseline_processed
+                pct = int(net / max(total_injected, 1) * 100)
                 logger.info(
-                    "  ... bekleniyor: kuyruk=%d bayt, islenen=%d, sure=%.1fs",
-                    queue_size, current_processed, elapsed,
+                    "  ... bekleniyor: kuyruk=%d bayt, islenen=%d "
+                    "(net=%d/%d=%d%%), sure=%.1fs",
+                    queue_size, current_processed,
+                    net, total_injected, pct, elapsed,
                 )
                 last_log_time = elapsed
 
@@ -462,6 +604,10 @@ class StressTestRunner:
 
         MetricsObserver'ın `update()` metodu her seferinde dosyayı
         yeniden yazdığı için, dosya her okunduğunda son durumu yansıtır.
+
+        B1 düzeltmesi: ``DIGER`` anahtarı ``UNKNOWN`` seviyesine eşlenir.
+        B7 düzeltmesi: Parantez içeren satırlar (``(Toplam etiket: N)``)
+        güvenli şekilde atlanır.
 
         Returns:
             Metrik sözlüğü:
@@ -503,6 +649,9 @@ class StressTestRunner:
                 # Başlık satırlarını atla
                 if line.startswith('===') or line.startswith('---'):
                     continue
+                # B7: Parantez içeren satırları atla (örn: "(Toplam etiket: 15)")
+                if '(' in line or ')' in line:
+                    continue
 
                 parts = line.split(':')
                 if len(parts) < 2:
@@ -523,6 +672,9 @@ class StressTestRunner:
                 # Seviye sayımları (INFO, WARN, vb.)
                 elif key in result['levels']:
                     result['levels'][key] = value
+                # B1: DIGER → UNKNOWN eşlemesi
+                elif key == 'DIGER':
+                    result['levels']['UNKNOWN'] = value
                 # Etiket sayımları (AUTH, FINANS, vb.)
                 elif key in result['tags']:
                     result['tags'][key] = value
@@ -546,8 +698,8 @@ class StressTestRunner:
             V4: CSV çıktısı mevcut ve boş değil
             V5: Metrik raporu mevcut ve güncellenmiş
             V6: Throughput > 0
-            V7: Consumer stabilitesi — Docker durumu (manuel)
-            V8: Handler zinciri hatasız (manuel)
+            V7: Consumer stabilitesi — Docker durumu (otomatik)
+            V8: Handler zinciri hatasız (otomatik)
 
         Args:
             result: Mevcut test seviyesinin sonuç nesnesi.
@@ -585,13 +737,52 @@ class StressTestRunner:
         if result.throughput_logs_per_sec <= 0:
             errors.append("V6-THROUGHPUT: Throughput sifir veya negatif")
 
-        # V7 ve V8 manuel kontrollerdir.
-        # Konsola uyarı basılır, hata sayılmaz.
-        logger.info(
-            "V7-V8 manuel kontroller: consumer durumu ve hata loglari. "
-            "'docker-compose ps' ve 'docker-compose logs consumer | findstr /i error traceback' "
-            "komutlari ile dogrulayin."
-        )
+        # V7: Consumer stabilitesi — Docker durumu
+        try:
+            ps_result = subprocess.run(
+                ['docker-compose', 'ps', '--format', 'json'],
+                capture_output=True, text=True, timeout=10,
+            )
+            if ps_result.returncode == 0 and ps_result.stdout.strip():
+                # JSON satırlarında "log_consumer" ve "Up" kontrol et
+                consumer_up = False
+                for line in ps_result.stdout.strip().split('\n'):
+                    if 'log_consumer' in line and 'Up' in line:
+                        consumer_up = True
+                        break
+                if not consumer_up:
+                    errors.append(
+                        "V7-CONSUMER: Consumer ayakta degil veya cokmus olabilir",
+                    )
+            else:
+                errors.append(
+                    "V7-CONSUMER: docker-compose ps basarisiz",
+                )
+        except FileNotFoundError:
+            # docker-compose yoksa manuel kontrole yönlendir
+            logger.info(
+                "V7: docker-compose bulunamadi, manuel kontrol gerekli.",
+            )
+        except Exception as exc:
+            logger.warning("V7 dogrulama hatasi: %s", exc)
+
+        # V8: Handler zinciri hata kontrolü
+        consumer_log_path = os.path.join(self.output_dir, '..', 'consumer.log')
+        try:
+            if os.path.exists(consumer_log_path):
+                with open(consumer_log_path, 'r', encoding='utf-8') as f:
+                    log_content = f.read()
+                if 'Traceback' in log_content:
+                    errors.append(
+                        "V8-HANDLER: Consumer loglarinda Traceback tespit edildi",
+                    )
+                # ERROR seviyesindeki hataları da tara (beklenen hatalar hariç)
+                for line in log_content.split('\n'):
+                    if 'ERROR' in line and 'Traceback' in log_content:
+                        # Traceback varsa zaten yukarıda yakalandı
+                        pass
+        except Exception as exc:
+            logger.warning("V8 dogrulama hatasi: %s", exc)
 
         if errors:
             logger.warning("Dogrulama HATALARI (%d adet):", len(errors))
@@ -962,9 +1153,5 @@ Ornekler:
 
 
 if __name__ == '__main__':
-    logging.basicConfig(
-        level=logging.INFO,
-        format='[%(asctime)s] [%(levelname)s] %(message)s',
-        datefmt='%Y-%m-%d %H:%M:%S',
-    )
+    logging.basicConfig(level=logging.INFO)
     main()

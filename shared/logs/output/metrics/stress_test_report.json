@@ -1,0 +1,94 @@
+{
+  "test_metadata": {
+    "timestamp": "2026-05-20T19:55:04.118207",
+    "test_duration_seconds": 73.03,
+    "levels_tested": [
+      "LIGHT",
+      "MEDIUM"
+    ],
+    "producer_module_available": true
+  },
+  "results": [
+    {
+      "level": "LIGHT",
+      "target_count": 1000,
+      "total_injected": 1000,
+      "total_processed": 1006,
+      "total_noise_filtered": 0,
+      "processing_time_ms": 19289.55888748169,
+      "throughput_logs_per_sec": 52.15,
+      "filter_ratio": 0.0,
+      "level_distribution": {
+        "INFO": 451,
+        "WARN": 226,
+        "ERROR": 190,
+        "DEBUG": 139,
+        "UNKNOWN": 0
+      },
+      "tag_distribution": {
+        "AUTH": 340,
+        "FINANS": 390,
+        "HATA": 334,
+        "UYARI": 82,
+        "SISTEM": 278,
+        "TAGSIZ": 0
+      },
+      "output_file_sizes": {
+        "sys_admin/logs.html": 30436,
+        "dev/logs.json": 464430,
+        "guvenlik/logs.csv": 68184,
+        "metrics/metrics.txt": 327
+      },
+      "avg_time_per_log_ms": 19.17,
+      "validations_passed": 8,
+      "validations_total": 8,
+      "errors": [],
+      "start_timestamp": "2026-05-20T19:53:44.614762",
+      "end_timestamp": "2026-05-20T19:54:04.183740"
+    },
+    {
+      "level": "MEDIUM",
+      "target_count": 5000,
+      "total_injected": 5000,
+      "total_processed": 5014,
+      "total_noise_filtered": 0,
+      "processing_time_ms": 53737.454891204834,
+      "throughput_logs_per_sec": 93.31,
+      "filter_ratio": 0.0,
+      "level_distribution": {
+        "INFO": 2368,
+        "WARN": 973,
+        "ERROR": 984,
+        "DEBUG": 689,
+        "UNKNOWN": 0
+      },
+      "tag_distribution": {
+        "AUTH": 1672,
+        "FINANS": 1944,
+        "HATA": 1647,
+        "UYARI": 310,
+        "SISTEM": 1409,
+        "TAGSIZ": 0
+      },
+      "output_file_sizes": {
+        "sys_admin/logs.html": 179781,
+        "dev/logs.json": 910105,
+        "guvenlik/logs.csv": 387158,
+        "metrics/metrics.txt": 335
+      },
+      "avg_time_per_log_ms": 10.72,
+      "validations_passed": 8,
+      "validations_total": 8,
+      "errors": [],
+      "start_timestamp": "2026-05-20T19:54:09.184593",
+      "end_timestamp": "2026-05-20T19:55:04.115270"
+    }
+  ],
+  "summary": {
+    "total_levels_run": 2,
+    "all_validations_passed": true,
+    "highest_throughput_logs_per_sec": 93.31,
+    "lowest_avg_time_per_log_ms": 10.72,
+    "notes": "Tum test seviyeleri basariyla tamamlandi."
+  }
+}
