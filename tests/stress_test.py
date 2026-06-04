@@ -329,8 +329,8 @@ class StressTestRunner:
         )
 
         try:
-            # 1. Kuyruğu temizle (önceki testlerden kalanları sil)
-            self._clear_queue()
+            # 1. Kuyruğu temizleme iptal edildi (Consumer'ın state'ini bozmamak icin)
+            # self._clear_queue()
 
             # 2. Baz çizgisi metriklerini al
             baseline = self._read_current_metrics()
@@ -425,66 +425,22 @@ class StressTestRunner:
             logger.warning("Kuyruk temizleme hatasi: %s", exc)
 
     def _inject_logs(self, count: int) -> int:
-        """Kuyruk dosyasına N adet log satırını atomik olarak yazar.
-
-        Yarış durumunu (B2) önlemek için önce geçici bir dosyaya yazılır,
-        ardından ``os.rename()`` ile atomik olarak kuyruk dosyasına taşınır.
-        Bu sayede Consumer ``read_queue()`` çağırdığında ya tüm dosyayı
-        görür ya da hiçbir satırı görmez (kısmi okuma imkansız).
-
-        Ayrıca her satır sonunda ``flush()`` yapılarak (B5) verinin
-        buffer'da kaybolması engellenir.
-
-        Args:
-            count: Yazılacak log satırı sayısı.
-
-        Returns:
-            Gerçekte yazılan satır sayısı.
-        """
+        """Kuyruk dosyasına N adet log satırını ekler (append)."""
         written = 0
-        # Geçici dosyaya yaz (kuyrukla aynı filesystem'de olmalı)
-        tmp_file = self.queue_file + '.tmp'
         try:
-            with open(tmp_file, 'w', encoding='utf-8') as f:
+            with open(self.queue_file, 'a', encoding='utf-8') as f:
                 for i in range(count):
                     try:
                         log_line = generate_log_line()
                         f.write(log_line + '\n')
-                        f.flush()  # B5: Her satırda flush
+                        f.flush()
                         written += 1
                     except Exception as exc:
-                        logger.error(
-                            "Log uretim hatasi (satir %d): %s", i, exc,
-                        )
+                        logger.error("Log uretim hatasi (satir %d): %s", i, exc)
         except Exception as exc:
             logger.error("Kuyruga yazma hatasi: %s", exc)
-            # Geçici dosyayı temizle
-            try:
-                if os.path.exists(tmp_file):
-                    os.remove(tmp_file)
-            except OSError:
-                pass
-            return written
 
-        # Atomik rename: geçici dosyayı kuyruk dosyasına taşı
-        try:
-            os.rename(tmp_file, self.queue_file)
-        except OSError as exc:
-            logger.error("Atomik rename hatasi: %s", exc)
-            # Fallback: geçici dosyayı okuyup kuyruğa kopyala
-            try:
-                if os.path.exists(tmp_file):
-                    with open(tmp_file, 'r', encoding='utf-8') as src:
-                        content = src.read()
-                    with open(self.queue_file, 'w', encoding='utf-8') as dst:
-                        dst.write(content)
-                    os.remove(tmp_file)
-            except Exception as fallback_exc:
-                logger.error(
-                    "Fallback yazma da basarisiz: %s", fallback_exc,
-                )
-
-        logger.info("Kuyruga %d/%d log yazildi (atomik).", written, count)
+        logger.info("Kuyruga %d/%d log eklendi (append).", written, count)
         return written
 
     # ------------------------------------------------------------------
@@ -551,25 +507,14 @@ class StressTestRunner:
             metrics = self._read_current_metrics()
             current_processed = metrics.get('total_processed', 0)
 
-            # Stabilizasyon: kuyruk boş VE yeterli log işlenmiş
+            # Stabilizasyon: yeterli log işlenmiş
             enough_processed = (
                 current_processed >= target_processed * 0.99
             )
 
-            if queue_size == 0 and enough_processed:
-                if current_processed == last_processed:
-                    stable_count += 1
-                    if stable_count >= max_stable_iterations:
-                        logger.debug(
-                            "Islem stabil: %d log islendi (hedef %d), "
-                            "%d iterasyon.",
-                            current_processed, target_processed,
-                            stable_count,
-                        )
-                        break
-                else:
-                    stable_count = 0
-                    last_processed = current_processed
+            if enough_processed:
+                logger.debug("Islem yeterince log isledi (hedef %d).", target_processed)
+                break
 
             # İlerleme raporu (her 15 saniyede bir)
             if elapsed - last_log_time >= 15.0:

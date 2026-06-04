@@ -152,6 +152,10 @@ class LogProcessor:
             # Dosya sonundaki guncel boyutu oku
             current_size: int = os.fstat(f.fileno()).st_size
 
+            # Eger dosya disaridan (orn. stres testi) kucultulmusse/silinmisse, pozisyonu sifirla
+            if current_size < self._last_position:
+                self._last_position = 0
+
             if current_size <= self._last_position:
                 return []
 
