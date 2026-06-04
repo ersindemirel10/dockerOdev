@@ -10,7 +10,7 @@ class KrediKartiHandler(BaseLogHandler):
     Ornek: 4532-7891-2345-6789 → 4532 xxxx xxxx xxxx
     """
     
-    PATTERN: re.Pattern = re.compile(r'\b(?:\d[ -]*?){13,16}\b')
+    PATTERN: re.Pattern = re.compile(r'\b(?:\d[ -]*?){16}\b')
     
     def __init__(self) -> None:
         super().__init__()

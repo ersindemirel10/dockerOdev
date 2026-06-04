@@ -84,6 +84,9 @@ def start_log_writer(log_file_path: str) -> threading.Thread:
     def _write_loop() -> None:
         """Log yazma döngüsü — sonsuza kadar çalışır."""
         logger.info("Log yazma thread'i başlatıldı. Hedef: %s", log_file_path)
+        stress_levels = os.getenv('STRESS_TEST_LEVELS', '')
+        is_heavy = 'HEAVY' in stress_levels
+
         while True:
             try:
                 log_line: str = generate_log_line()
@@ -94,8 +97,11 @@ def start_log_writer(log_file_path: str) -> threading.Thread:
             except Exception as exc:
                 logger.error("Log yazma hatası: %s", exc)
 
-            # 2-5 saniye arasında rastgele bekle
-            time.sleep(random.uniform(2, 5))
+            # Stres testi seviyesine gore bekle
+            if is_heavy:
+                time.sleep(random.uniform(0.05, 0.2))
+            else:
+                time.sleep(random.uniform(2, 5))
 
     thread: threading.Thread = threading.Thread(
         target=_write_loop,

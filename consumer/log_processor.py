@@ -15,6 +15,7 @@ from handlers.eposta_handler import EpostaHandler
 from handlers.keyword_tagger_handler import KeywordTaggerHandler
 from handlers.role_enricher_handler import RoleEnricherHandler
 from handlers.noise_filter_handler import NoiseFilterHandler
+from handlers.iban_handler import IbanHandler
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +78,7 @@ class LogProcessor:
         # Handler'lari olustur
         tc_handler = TcKimlikHandler()
         kart_handler = KrediKartiHandler()
+        iban_handler = IbanHandler()
         tel_handler = TelefonHandler()
         eposta_handler = EpostaHandler()
         keyword_handler = KeywordTaggerHandler()
@@ -84,7 +86,7 @@ class LogProcessor:
 
         # Zinciri kur (NoiseFilterHandler olmadan)
         chain_start: BaseLogHandler = tc_handler
-        tc_handler.set_next(kart_handler).set_next(tel_handler).set_next(
+        tc_handler.set_next(kart_handler).set_next(iban_handler).set_next(tel_handler).set_next(
             eposta_handler).set_next(keyword_handler).set_next(role_handler)
 
         # Gürültü filtresi etkinse zincirin basina ekle
@@ -138,20 +140,15 @@ class LogProcessor:
         return self._handler_chain.handle(log_line)
 
     def read_queue(self) -> List[str]:
-        """Kuyruk dosyasindan yeni satirlari okur ve dosyayi temizler.
-
-        Okunan satirlar islendikten sonra dosya sifirlanir (truncate).
-        Producer sadece append modunda yazdigi icin truncate guvenlidir;
-        O_APPEND ile acilan dosyaya yazilan veri her zaman dosya sonuna
-        eklenir, truncate sonrasi da dogru konuma yazilir.
-
-        Returns:
-            Okunan yeni log satirlari listesi.
+        """Kuyruk dosyasindan yeni satirlari okur.
+        
+        Data loss (veri kaybi) onlemek amaciyla dosya truncate edilmez, 
+        sadece son okunan pozisyon (_last_position) guncellenir.
         """
         if not os.path.exists(self.queue_file):
             return []
 
-        with open(self.queue_file, 'r+', encoding='utf-8') as f:
+        with open(self.queue_file, 'r', encoding='utf-8') as f:
             # Dosya sonundaki guncel boyutu oku
             current_size: int = os.fstat(f.fileno()).st_size
 
@@ -162,10 +159,8 @@ class LogProcessor:
             f.seek(self._last_position)
             lines: List[str] = f.readlines()
 
-            # Kuyrugu temizle — okunan satirlar islendi.
-            f.seek(0)
-            f.truncate(0)
-            self._last_position = 0
+            # Okuma pozisyonunu guncelle (truncate etme)
+            self._last_position = f.tell()
 
         return [line.strip() for line in lines if line.strip()]
 

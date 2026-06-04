@@ -40,9 +40,9 @@ class RoleEnricherHandler(BaseLogHandler):
     # Rol işaretçi tanımları
     # Her rol için bir (prefix, suffix) çifti
     ROLE_MARKERS: dict = {
-        'SYS_YON': ('{~', '~}'),   # Sistem Yönetimi → HTML
+        'SYS_YON': ('<', '>'),      # Sistem Yönetimi → HTML
         'DEV':     ('{', '}'),      # Geliştirici     → JSON
-        'GUV':     ('<', '>'),      # Güvenlik        → CSV
+        'GUV':     ('{~', '~}'),    # Güvenlik        → CSV
     }
 
     def __init__(self) -> None:

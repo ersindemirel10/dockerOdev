@@ -1,5 +1,7 @@
 # consumer/handlers/noise_filter_handler.py (YENİ)
 
+import time
+import re
 from .base_handler import BaseLogHandler
 
 
@@ -46,7 +48,6 @@ class NoiseFilterHandler(BaseLogHandler):
         Girdi:  "[2026-05-19 21:30:00] [INFO] Kullanıcı girişi başarılı..."
         Çıktı:  "[INFO] Kullanıcı girişi başarılı..."
         """
-        import re
         return re.sub(r'^\[[\d\- :]+\]\s*', '', log_line).strip()
 
     # --- Strateji Metodları ---
@@ -72,7 +73,6 @@ class NoiseFilterHandler(BaseLogHandler):
             True: mesaj gürültü (bastırılacak)
             False: mesaj geçerli (zincire iletilecek)
         """
-        import time
         key = self._normalize_message(log_line)
         now = time.time()
 
@@ -99,7 +99,6 @@ class NoiseFilterHandler(BaseLogHandler):
 
     def _cleanup_cache(self) -> None:
         """Süresi geçmiş (_dedup_window * 2) önbellek girişlerini temizler."""
-        import time
         now = time.time()
         threshold = self._dedup_window * 2
         expired = [
