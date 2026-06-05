@@ -237,6 +237,11 @@ LOG_TEMPLATES: List[str] = [
     # Hata (Error) log şablonları — 404 ve geçersiz ID
     "[ERROR] 404 ERROR - Sayfa bulunamadı. İstek yapan kullanıcı TC: {tc}, E-posta: {eposta}",
     "[ERROR] Geçersiz ID ile işlem denemesi. Kullanıcı e-posta: {eposta}, Telefon: {telefon}",
+
+    # Erişim (Access) log şablonları
+    "[INFO] Erişim sağlandı. Kullanıcı TC: {tc}, IP: 192.168.1.{ip}",
+    "[WARN] Yetkisiz erişim denemesi. Kullanıcı e-posta: {eposta}, IP: 10.0.0.{ip}",
+    "[ERROR] Erişim engellendi. Geçersiz token. Kullanıcı telefon: {telefon}",
 ]
 
 
@@ -271,6 +276,7 @@ def generate_log_line() -> str:
         iban=generate_iban(),
         swift=generate_swift(),
         miktar=generate_miktar(),
+        ip=random.randint(1, 254),
     )
 
     # Zaman damgası ekle
