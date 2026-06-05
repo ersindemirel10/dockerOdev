@@ -386,7 +386,7 @@ class StressTestRunner:
                     current_metrics.get('tags', {}).get(k, 0)
                     - baseline.get('tags', {}).get(k, 0)
                 )
-                for k in ['AUTH', 'FINANS', 'HATA', 'UYARI', 'SISTEM', 'TAGSIZ']
+                for k in ['AUTH', 'FINANS', 'HATA', 'UYARI', 'SISTEM', 'GONDERICI', 'TRANSACTION', 'KRITIK', 'MESAJ', 'TAGSIZ']
             }
 
             # 7. Çıktı dosyası boyutlarını ölç
@@ -574,7 +574,9 @@ class StressTestRunner:
             },
             'tags': {
                 'AUTH': 0, 'FINANS': 0, 'HATA': 0,
-                'UYARI': 0, 'SISTEM': 0, 'TAGSIZ': 0,
+                'UYARI': 0, 'SISTEM': 0, 'GONDERICI': 0,
+                'TRANSACTION': 0, 'KRITIK': 0, 'MESAJ': 0,
+                'TAGSIZ': 0,
             },
             'raw_text': '',
         }

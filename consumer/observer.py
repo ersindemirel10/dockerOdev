@@ -179,7 +179,7 @@ class MetricsObserver(BaseFileObserver):
     def __init__(self, output_dir: str) -> None:
         super().__init__(output_dir, 'metrics', 'metrics.txt')
         self._counts: dict = {"INFO": 0, "WARN": 0, "ERROR": 0, "DEBUG": 0, "UNKNOWN": 0}
-        self._tag_counts: dict = {"AUTH": 0, "FINANS": 0, "HATA": 0, "UYARI": 0, "SISTEM": 0, "TAGSIZ": 0}
+        self._tag_counts: dict = {"AUTH": 0, "FINANS": 0, "HATA": 0, "UYARI": 0, "SISTEM": 0, "GONDERICI": 0, "TRANSACTION": 0, "KRITIK": 0, "MESAJ": 0, "TAGSIZ": 0}
         self._noise_filtered: int = 0
         self._last_write_time: float = 0.0
         
@@ -218,12 +218,16 @@ class MetricsObserver(BaseFileObserver):
             f.write(f"  DIGER: {self._counts['UNKNOWN']}\n")
             f.write(f"  Gurultu filtrelenen: {self._noise_filtered}\n")
             f.write(f"--- Etiket Dagilimi ---\n")
-            f.write(f"  AUTH  : {self._tag_counts['AUTH']}\n")
-            f.write(f"  FINANS: {self._tag_counts['FINANS']}\n")
-            f.write(f"  HATA  : {self._tag_counts['HATA']}\n")
-            f.write(f"  UYARI : {self._tag_counts['UYARI']}\n")
-            f.write(f"  SISTEM: {self._tag_counts['SISTEM']}\n")
-            f.write(f"  TAGSIZ: {self._tag_counts['TAGSIZ']}\n")
+            f.write(f"  AUTH      : {self._tag_counts['AUTH']}\n")
+            f.write(f"  FINANS    : {self._tag_counts['FINANS']}\n")
+            f.write(f"  HATA      : {self._tag_counts['HATA']}\n")
+            f.write(f"  UYARI     : {self._tag_counts['UYARI']}\n")
+            f.write(f"  SISTEM    : {self._tag_counts['SISTEM']}\n")
+            f.write(f"  GONDERICI : {self._tag_counts['GONDERICI']}\n")
+            f.write(f"  TRANSACTION: {self._tag_counts['TRANSACTION']}\n")
+            f.write(f"  KRITIK    : {self._tag_counts['KRITIK']}\n")
+            f.write(f"  MESAJ     : {self._tag_counts['MESAJ']}\n")
+            f.write(f"  TAGSIZ    : {self._tag_counts['TAGSIZ']}\n")
             f.write(f"  (Toplam etiket: {tag_total})\n")
             f.write("=" * 40 + "\n")
         os.replace(tmp_file, self.output_file)

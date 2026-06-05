@@ -15,6 +15,10 @@ Etiket Kategorileri:
     - HATA   : Hata durumları (hata, error, başarısız, timeout)
     - UYARI  : Uyarılar (warning, şüpheli, uyarı, alert)
     - SISTEM : Sistem olayları (sistem, session, profil, hesap, api)
+    - GONDERICI : Gönderici bilgileri (gönderici id, sender id, gönderen)
+    - TRANSACTION : İşlem kayıtları (transaction no, işlem no, txn_id)
+    - KRITIK : Kritik durumlar (kritik hata, critical, sistem çökmesi, veri kaybı)
+    - MESAJ : Mesaj/bildirim olayları (mesaj, message, bildirim, notification)
 
 Etiket Formatı:
     [TAGS:AUTH] veya [TAGS:FINANS,HATA] (birden fazla etiket varsa)
@@ -60,6 +64,22 @@ class KeywordTaggerHandler(BaseLogHandler):
             'sistem', 'system', 'session', 'profil', 'hesap', 'api',
             'başlat', 'start', 'yeniden başlat', 'restart', 'güncelle',
             'yapılandır',
+        ],
+        'GONDERICI': [
+            'gönderici id', 'gönderici', 'sender id', 'sender',
+            'gönderen',
+        ],
+        'TRANSACTION': [
+            'transaction no', 'transaction', 'işlem no', 'txn_id',
+            'txn', 'işlem numarası',
+        ],
+        'KRITIK': [
+            'kritik hata', 'kritik', 'critical', 'sistem çökmesi',
+            'veri kaybı', 'data loss', 'acil',
+        ],
+        'MESAJ': [
+            'mesaj', 'message', 'bildirim', 'notification',
+            'sms', 'e-posta gönderildi',
         ],
     }
 

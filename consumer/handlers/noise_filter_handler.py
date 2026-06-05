@@ -22,18 +22,19 @@ class NoiseFilterHandler(BaseLogHandler):
     def __init__(self,
                  dedup_window: int = 60,
                  max_duplicates: int = 5,
-                 filter_debug: bool = False) -> None:
+                 filter_levels: list[str] | None = None) -> None:
         """
         Args:
             dedup_window: Aynı mesajın tekrar sayılmayacağı zaman penceresi (saniye).
             max_duplicates: Pencere içinde izin verilen maksimum tekrar sayısı.
                             Aşılırsa sonraki tekrarlar gürültü sayılır.
-            filter_debug: True ise tüm [DEBUG] logları filtrelenir.
+            filter_levels: Filtrelenecek log seviyeleri listesi.
+                           Örn: ['INFO', 'WARN', 'DEBUG']
         """
         super().__init__()
         self._dedup_window: int = dedup_window
         self._max_duplicates: int = max_duplicates
-        self._filter_debug: bool = filter_debug
+        self._filter_levels: list[str] = filter_levels or []
         # Dedup takip: {normalize_mesaj: (tekrar_sayısı, son_görülme_zamanı)}
         self._seen_messages: dict[str, tuple[int, float]] = {}
         self._filtered_count: int = 0
@@ -60,8 +61,16 @@ class NoiseFilterHandler(BaseLogHandler):
         return any(pattern.lower() in lower for pattern in self.NOISE_PATTERNS)
 
     def _is_noise_by_level(self, log_line: str) -> bool:
-        """Seviye bazlı gürültü kontrolü — DEBUG filtreleme."""
-        return self._filter_debug and '[DEBUG]' in log_line
+        """Seviye bazlı gürültü kontrolü — filter_levels listesindeki seviyeleri filtreler.
+        
+        Ödev gereksinimi: INFO, WARNING gibi önemsiz loglar filtrelenir.
+        """
+        if not self._filter_levels:
+            return False
+        for level in self._filter_levels:
+            if f'[{level}]' in log_line:
+                return True
+        return False
 
     def _is_noise_by_dedup(self, log_line: str) -> bool:
         """Tekrarlayan mesaj bastırma.

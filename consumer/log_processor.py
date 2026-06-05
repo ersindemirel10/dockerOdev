@@ -34,7 +34,7 @@ class LogProcessor:
                  noise_filter_enabled: bool = True,
                  noise_filter_dedup_window: int = 60,
                  noise_filter_max_duplicates: int = 5,
-                 noise_filter_filter_debug: bool = False) -> None:
+                 noise_filter_levels: list[str] | None = None) -> None:
         """LogProcessor baslatilir.
 
         Args:
@@ -44,7 +44,7 @@ class LogProcessor:
             noise_filter_enabled: Gürültü filtresinin aktif olup olmadigi.
             noise_filter_dedup_window: Tekrar kontrolu icin zaman penceresi (saniye).
             noise_filter_max_duplicates: Pencerede izin verilen maksimum tekrar sayisi.
-            noise_filter_filter_debug: Debug loglarini filtreleme (__debug__).
+            noise_filter_levels: Filtrelenecek log seviyeleri (örn: ['INFO', 'WARN']).
         """
         self.log_dir: str = log_dir
         self.queue_file: str = queue_file
@@ -53,7 +53,7 @@ class LogProcessor:
         self._noise_filter_enabled: bool = noise_filter_enabled
         self._noise_filter_dedup_window: int = noise_filter_dedup_window
         self._noise_filter_max_duplicates: int = noise_filter_max_duplicates
-        self._noise_filter_filter_debug: bool = noise_filter_filter_debug
+        self._noise_filter_levels: list[str] = noise_filter_levels or []
         self._noise_filter_handler: NoiseFilterHandler | None = None
         self._handler_chain: BaseLogHandler = self._build_handler_chain()
         self._last_position: int = 0
@@ -94,7 +94,7 @@ class LogProcessor:
             noise_handler = NoiseFilterHandler(
                 dedup_window=self._noise_filter_dedup_window,
                 max_duplicates=self._noise_filter_max_duplicates,
-                filter_debug=self._noise_filter_filter_debug,
+                filter_levels=self._noise_filter_levels,
             )
             noise_handler.set_next(tc_handler)
             self._noise_filter_handler = noise_handler
@@ -221,7 +221,8 @@ def main() -> None:
     NOISE_FILTER_ENABLED = os.environ.get('NOISE_FILTER_ENABLED', 'true').lower() == 'true'
     NOISE_FILTER_DEDUP_WINDOW = int(os.environ.get('NOISE_FILTER_DEDUP_WINDOW', '60'))
     NOISE_FILTER_MAX_DUPLICATES = int(os.environ.get('NOISE_FILTER_MAX_DUPLICATES', '5'))
-    NOISE_FILTER_FILTER_DEBUG = os.environ.get('NOISE_FILTER_FILTER_DEBUG', 'false').lower() == 'true'
+    _levels_raw = os.environ.get('NOISE_FILTER_LEVELS', '')
+    NOISE_FILTER_LEVELS = [l.strip() for l in _levels_raw.split(',') if l.strip()] if _levels_raw else None
 
     # LogProcessor olustur
     processor = LogProcessor(
@@ -229,7 +230,7 @@ def main() -> None:
         noise_filter_enabled=NOISE_FILTER_ENABLED,
         noise_filter_dedup_window=NOISE_FILTER_DEDUP_WINDOW,
         noise_filter_max_duplicates=NOISE_FILTER_MAX_DUPLICATES,
-        noise_filter_filter_debug=NOISE_FILTER_FILTER_DEBUG,
+        noise_filter_levels=NOISE_FILTER_LEVELS,
     )
 
     # Observer'lari ekle
