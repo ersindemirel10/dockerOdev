@@ -91,7 +91,7 @@ class ConsoleObserver(LogObserver):
 class HtmlLogObserver(BaseFileObserver):
     """HTML Ciktisi. Sadece SYS_YON rolunu isler."""
     
-    ROLE_PREFIX: str = '< ' # Sistem Yonetimi rol isaretcisi
+    ROLE_PREFIX: str = '{~' # Sistem Yonetimi rol isaretcisi (ödev: {~...~})
     
     def __init__(self, output_dir: str) -> None:
         super().__init__(output_dir, 'sys_admin', 'logs.html')
@@ -154,7 +154,7 @@ class JsonLogObserver(BaseFileObserver):
 class CsvLogObserver(BaseFileObserver):
     """CSV Ciktisi. Sadece GUV rolunu isler."""
     
-    ROLE_PREFIX: str = '{~' # Guvenlik rol isaretcisi
+    ROLE_PREFIX: str = '<' # Guvenlik rol isaretcisi (ödev: <...>)
     
     def __init__(self, output_dir: str) -> None:
         super().__init__(output_dir, 'guvenlik', 'logs.csv')

@@ -13,3 +13,4 @@ shared/logs/output/metrics/*.txt
 
 # Dosya yapısını koruyan .gitkeep dosyalarını hariç tut (Git bunları takip etmeye devam etsin)
 !shared/logs/**/.gitkeep
+eksiklik-giderme-plani.md

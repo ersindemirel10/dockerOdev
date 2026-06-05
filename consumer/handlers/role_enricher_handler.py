@@ -14,6 +14,11 @@ Rol Atama Mantığı:
     - [INFO]  → DEV (Geliştirici)         → { log_satırı }   → JSON (dev)
     - [WARN]  → GUV (Güvenlik)            → < log_satırı >   → CSV (guvenlik)
     - [ERROR] → GUV (Güvenlik)            → < log_satırı >   → CSV (guvenlik)
+
+Not: Ödev şartnamesine göre:
+    - Güvenlik (GUV): <...>
+    - Geliştirici (DEV): {...}
+    - Sistem Yöneticisi (SYS_YON): {~...~}
 """
 
 from .base_handler import BaseLogHandler
@@ -31,7 +36,7 @@ class RoleEnricherHandler(BaseLogHandler):
     Observer katmanı, bu işaretçileri kullanarak logları role göre filtreler:
         - HtmlLogObserver  → yalnızca SYS_YON (`{~`) içeren logları işler
         - JsonLogObserver  → yalnızca DEV (`{ `) içeren logları işler
-        - CsvLogObserver   → yalnızca GUV (`< `) içeren logları işler
+        - CsvLogObserver   → yalnızca GUV (`<`) içeren logları işler
 
     Attributes:
         ROLE_MARKERS (dict): Rol adı → (prefix, suffix) eşleştirmesi.
@@ -40,9 +45,9 @@ class RoleEnricherHandler(BaseLogHandler):
     # Rol işaretçi tanımları
     # Her rol için bir (prefix, suffix) çifti
     ROLE_MARKERS: dict = {
-        'SYS_YON': ('<', '>'),      # Sistem Yönetimi → HTML
+        'SYS_YON': ('{~', '~}'),    # Sistem Yönetimi → HTML
         'DEV':     ('{', '}'),      # Geliştirici     → JSON
-        'GUV':     ('{~', '~}'),    # Güvenlik        → CSV
+        'GUV':     ('<', '>'),      # Güvenlik        → CSV
     }
 
     def __init__(self) -> None:
