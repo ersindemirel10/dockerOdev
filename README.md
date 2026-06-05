@@ -227,7 +227,7 @@ dockerOdev/
 | Dosya | Açıklama |
 |-------|----------|
 | [`producer/log_producer.py`](producer/log_producer.py) | Ana giriş noktası; `main()`, `start_log_writer()`, `setup_observer()` fonksiyonlarını içerir |
-| [`producer/data_templates.py`](producer/data_templates.py) | Veri üreteçleri ve 15 adet log şablonu |
+| [`producer/data_templates.py`](producer/data_templates.py) | Veri üreteçleri ve 23 adet log şablonu |
 | [`producer/log_event_handler.py`](producer/log_event_handler.py) | Watchdog `FileSystemEventHandler` türevi |
 
 #### Veri Üreteç Fonksiyonları
@@ -244,14 +244,16 @@ dockerOdev/
 
 #### Log Şablonları (LOG_TEMPLATES)
 
-Sistemde toplam **20 adet** log şablonu bulunur, 4 seviyeye dağıtılmıştır:
+Sistemde toplam **23 adet** log şablonu bulunur, 4 seviyeye dağıtılmıştır:
 
 | Seviye | Adet | Örnek Şablon |
 |--------|------|--------------|
-| `[INFO]` | 9 | `"Kullanıcı girişi başarılı. TC: {tc}, E-posta: {eposta}"` |
-| `[WARN]` | 4 | `"Yüksek tutarlı transfer tespit edildi. IBAN: {iban}, Miktar: {miktar} TL"` |
-| `[ERROR]` | 5 | `"404 ERROR - Sayfa bulunamadı. İstek yapan kullanıcı TC: {tc}"` |
+| `[INFO]` | 11 | `"Kullanıcı girişi başarılı. TC: {tc}, E-posta: {eposta}"` |
+| `[WARN]` | 6 | `"Yüksek tutarlı transfer tespit edildi. IBAN: {iban}, Miktar: {miktar} TL"` |
+| `[ERROR]` | 7 | `"404 ERROR - Sayfa bulunamadı. İstek yapan kullanıcı TC: {tc}"` |
 | `[DEBUG]` | 2 | `"Session oluşturuldu. Kullanıcı: {tc}, Kart son 4 hane: {kart}"` |
+
+**Log türleri:** `log`, `error`, `transaction`, `access` (erişim) — ödev gereksinimindeki 4 temel tür. Access logları erişim/IP bilgisi içerir. |
 
 Her şablondaki `{tc}`, `{kart}`, `{telefon}`, `{eposta}` placeholder'ları `generate_log_line()` tarafından rastgele verilerle doldurulur.
 
@@ -389,7 +391,7 @@ Handler'lar, Chain of Responsibility tasarım deseni ile organize edilmiştir. H
 | 2. | **KrediKartiHandler** | Kredi Kartı maskeleme (`\b(?:\d[ -]*?){13,16}\b` → `[KREDI_KARTI_MASKED]`) | [`kredi_karti_handler.py`](consumer/handlers/kredi_karti_handler.py) |
 | 3. | **TelefonHandler** | Telefon maskeleme (`\b0[5-7]\d{2}\s?...` → `[TELEFON_MASKED]`) | [`telefon_handler.py`](consumer/handlers/telefon_handler.py) |
 | 4. | **EpostaHandler** | E-posta maskeleme (`\b[A-Za-z0-9._%+-]+@...` → `[EPOSTA_MASKED]`) | [`eposta_handler.py`](consumer/handlers/eposta_handler.py) |
-| 5. | **KeywordTaggerHandler** | Anahtar kelime bazlı etiketleme (AUTH/FINANS/HATA/UYARI/SISTEM) | [`keyword_tagger_handler.py`](consumer/handlers/keyword_tagger_handler.py) |
+| 5. | **KeywordTaggerHandler** | Anahtar kelime bazlı etiketleme (AUTH/FINANS/HATA/UYARI/SISTEM/GONDERICI/TRANSACTION/KRITIK/MESAJ) | [`keyword_tagger_handler.py`](consumer/handlers/keyword_tagger_handler.py) |
 | 6. | **RoleEnricherHandler** | Rol bazlı zenginleştirme (seviyeye göre işaretçi ekleme) | [`role_enricher_handler.py`](consumer/handlers/role_enricher_handler.py) |
 
 #### Rol İşaretçi Atama Mantığı
@@ -438,8 +440,9 @@ Gelen ham log satırı
 ┌──────────────────────────────────────────────────────┐
 │ KeywordTaggerHandler (Anahtar Kelime Etiketleme)     │
 │                                                      │
-│  Anahtar kelime bulursa → [TAGS:AUTH,FINANS] ekler   │
-│  Etiketler: AUTH / FINANS / HATA / UYARI / SISTEM    │
+│  Anahtar kelime bulursa → [TAGS:AUTH,FINANS,...] ekler  │
+│  Etiketler: AUTH/FINANS/HATA/UYARI/SISTEM/               │
+│  GONDERICI/TRANSACTION/KRITIK/MESAJ                      │
 └──────────┬───────────────────────────────────────────┘
            ▼
 ┌──────────────────────────────────────────────────┐
@@ -489,8 +492,8 @@ Zincirin **ilk halkasıdır**. Log satırını KVKK maskeleme, etiketleme veya r
 
 | Strateji | Açıklama | Konfigürasyon |
 |----------|----------|---------------|
-| **Desen Bazlı** | `NOISE_PATTERNS` listesindeki anahtar kelimeleri içeren logları filtreler | Sınıf değişkeni (varsayılan: boş) |
-| **Seviye Bazlı** | `[DEBUG]` seviyesindeki tüm logları filtreler | `NOISE_FILTER_FILTER_DEBUG=true` |
+| **Desen Bazlı** | `NOISE_PATTERNS` listesindeki anahtar kelimeleri içeren logları filtreler | Sınıf değişkeni (Docker sistem desenleri) |
+| **Seviye Bazlı** | Belirtilen seviyedeki logları filtreler (örn: `[INFO]`, `[WARN]`) | `NOISE_FILTER_LEVELS=INFO,WARN` |
 | **Dedup (Tekrarlayan Mesaj Bastırma)** | Aynı mesaj gövdesi belirli bir zaman penceresi içinde maksimum tekrar sayısını aşarsa filtreler | `NOISE_FILTER_DEDUP_WINDOW=60`, `NOISE_FILTER_MAX_DUPLICATES=5` |
 
 Gürültü tespit edildiğinde handler boş string (`""`) döndürür, zincir devam etmez ve observer'lara bildirim yapılmaz. Sadece `MetricsObserver` filtrelenen log sayısını takip eder.
@@ -648,6 +651,14 @@ services:
       - QUEUE_FILE=/shared/logs/log_queue.txt
       - OUTPUT_DIR=/shared/logs/output
       - PYTHONUNBUFFERED=1
+      # Gürültü Filtresi Konfigürasyonu
+      - NOISE_FILTER_ENABLED=true
+      - NOISE_FILTER_DEDUP_WINDOW=60
+      - NOISE_FILTER_MAX_DUPLICATES=5
+      - NOISE_FILTER_LEVELS=INFO,WARN
+      # Stres Testi Konfigürasyonu
+      - STRESS_TEST_LEVELS=LIGHT,MEDIUM,HEAVY
+      - STRESS_TEST_QUICK=0
     depends_on:
       - producer
     restart: unless-stopped
@@ -691,7 +702,7 @@ networks:
 | `NOISE_FILTER_ENABLED` | `true` | Gürültü filtresini etkinleştirir/devre dışı bırakır |
 | `NOISE_FILTER_DEDUP_WINDOW` | `60` | Tekrarlayan mesaj bastırma zaman penceresi (saniye) |
 | `NOISE_FILTER_MAX_DUPLICATES` | `5` | Pencere içinde izin verilen maksimum tekrar sayısı |
-| `NOISE_FILTER_FILTER_DEBUG` | `false` | `true` ise tüm `[DEBUG]` logları filtrelenir |
+| `NOISE_FILTER_LEVELS` | `INFO,WARN` | Filtrelenecek log seviyeleri (virgülle ayrılmış). Ödev gereksinimi: INFO, WARNING gibi önemsiz loglar filtrelenir |
 
 ### Dockerfile Detayları
 
@@ -856,24 +867,23 @@ Producer, `raw_logs.jsonl` dosyasına aşağıdaki gibi satırlar yazar:
 [2026-05-19 21:30:21] [ERROR] Geçersiz ID ile işlem denemesi. Kullanıcı e-posta: ayse.demir@outlook.com, Telefon: 0505 555 44 33
 [2026-05-19 21:30:24] [INFO] Yeni sipariş oluşturuldu. İletişim: 0532 111 22 33, mustafa.kaya@example.com
 [2026-05-19 21:30:27] [INFO] Fatura kesildi. TC: 11111111111, Kart: 4444-5555-6666-7777
+[2026-05-19 21:30:30] [INFO] Erişim sağlandı. Kullanıcı TC: 23456789012, IP: 192.168.1.42
+[2026-05-19 21:30:33] [WARN] Yetkisiz erişim denemesi. Kullanıcı e-posta: ali.veli@gmail.com, IP: 10.0.0.17
+[2026-05-19 21:30:36] [ERROR] Erişim engellendi. Geçersiz token. Kullanıcı telefon: 0532 123 45 67
 ```
 
 ### Consumer Çıktısı (Maskelenmiş Log)
 
 Consumer, yukarıdaki satırları aşağıdaki gibi maskeler:
 
-**Konsol Çıktısı** (`[PROCESSED]` prefix ile):
+**[INFO] ve [WARN] logları gürültü filtresiyle düşürülür, sadece [ERROR] ve [DEBUG] işlenir:**
+
 ```
-[PROCESSED] { [2026-05-19 21:30:00] [INFO] Kullanıcı girişi başarılı. TC: 23xxxxxxxx2, E-posta: a*******z@gmail.com [TAGS:AUTH,SISTEM] }
-[PROCESSED] < [2026-05-19 21:30:03] [WARN] Ödeme hatası! Kart no: 4532 xxxx xxxx xxxx, Telefon: 0532 xxx xx 67 [TAGS:FINANS,UYARI] >
 [PROCESSED] < [2026-05-19 21:30:06] [ERROR] Veritabanı bağlantı hatası. Kullanıcı TC: 12xxxxxxxx1 [TAGS:HATA] >
-[PROCESSED] { [2026-05-19 21:30:09] [INFO] Para transferi gerçekleştirildi. Kaynak IBAN: TR33 0006 1005 1978 6457 8413 26, Hedef SWIFT: AKBKTRIS, Miktar: 12,450.75 TL, İşlem yapan TC: 98xxxxxxxx9 [TAGS:FINANS] }
-[PROCESSED] {~ [2026-05-19 21:30:12] [DEBUG] Session oluşturuldu. Kullanıcı: 56xxxxxxxx5, Kart son 4 hane: 1111 xxxx xxxx xxxx [TAGS:SISTEM] ~}
-[PROCESSED] < [2026-05-19 21:30:15] [WARN] Yüksek tutarlı transfer tespit edildi. IBAN: TR55 0006 4002 3456 7890 1234 56, Miktar: 85,000.00 TL, Kullanıcı telefon: 0543 xxx xx 43 [TAGS:FINANS,UYARI] >
+[PROCESSED] {~ [2026-05-19 21:30:12] [DEBUG] Session oluşturuldu. Kullanıcı: 56xxxxxxxx5 [TAGS:SISTEM] ~}
 [PROCESSED] < [2026-05-19 21:30:18] [ERROR] 404 ERROR - Sayfa bulunamadı. İstek yapan kullanıcı TC: 78xxxxxxxx7, E-posta: m*****n@yahoo.com [TAGS:HATA] >
-[PROCESSED] < [2026-05-19 21:30:21] [ERROR] Geçersiz ID ile işlem denemesi. Kullanıcı e-posta: a*******r@outlook.com, Telefon: 0505 xxx xx 33 [TAGS:HATA] >
-[PROCESSED] { [2026-05-19 21:30:24] [INFO] Yeni sipariş oluşturuldu. İletişim: 0532 xxx xx 33, m*******a@example.com [TAGS:FINANS] }
-[PROCESSED] { [2026-05-19 21:30:27] [INFO] Fatura kesildi. TC: 11xxxxxxxx1, Kart: 4444 xxxx xxxx xxxx [TAGS:FINANS] }
+[PROCESSED] {~ [2026-05-19 21:30:24] [DEBUG] API çağrısı yapıldı. Kullanıcı: 43xxxxxxxx1 [TAGS:SISTEM] ~}
+[PROCESSED] < [2026-05-19 21:30:30] [ERROR] Erişim engellendi. Geçersiz token. Kullanıcı telefon: 0532 xxx xx 67 [TAGS:HATA] >
 ```
 
 **HTML Çıktısı** (`output/sys_admin/logs.html`):
@@ -914,7 +924,7 @@ Her satır, timestamp ve level alanlarıyla zenginleştirilmiş bir JSON objesid
 {"timestamp": "2026-05-19 21:30:27", "message": "{ [INFO] Fatura kesildi. TC: 11xxxxxxxx1, Kart: 4444 xxxx xxxx xxxx [TAGS:FINANS] }", "level": "INFO"}
 ```
 
-> **Not:** JSON çıktısı yalnızca DEV (Geliştirici) rolüne ait `[INFO]` loglarını içerir. `[WARN]` ve `[ERROR]` logları güvenlik rolüne aittir ve CSV çıktısında yer alır.
+> **Not:** JSON çıktısı yalnızca DEV (Geliştirici) rolüne ait `[INFO]` loglarını içerir. **Ancak `NOISE_FILTER_LEVELS=INFO,WARN` ile INFO/WARN filtrelendiğinden, JSON dosyasına yalnızca gürültü filtresi devre dışı bırakıldığında veri yazılır.** `[WARN]` ve `[ERROR]` logları güvenlik rolüne aittir ve CSV çıktısında yer alır (WARN filtrelenir).
 
 **CSV Çıktısı** (`output/guvenlik/logs.csv`):
 Timestamp, level ve message sütunlarından oluşan CSV formatı (CSV enjeksiyonuna karşı mesaj alanı quote içine alınır).
@@ -933,12 +943,25 @@ Her log satırı işlendiğinde güncellenen, canlı metrik raporu.
 
 ```
 === Metrik Raporu (2026-05-19 21:30:27) ===
-Toplam islenen log: 10
-  INFO : 5
-  WARN : 2
-  ERROR: 2
-  DEBUG: 1
+Toplam islenen log: 22780
+  INFO : 0        (gürültü filtresi: aktif)
+  WARN : 0        (gürültü filtresi: aktif)
+  ERROR: 16250
+  DEBUG: 6530
   DIGER: 0
+  Gurultu filtrelenen: 42285
+--- Etiket Dagilimi ---
+  AUTH      : 3208
+  FINANS    : 6549
+  HATA      : 16262
+  UYARI     : 0
+  SISTEM    : 6530
+  GONDERICI : 125
+  TRANSACTION: 340
+  KRITIK    : 87
+  MESAJ     : 210
+  TAGSIZ    : 0
+  (Toplam etiket: 33311)
 ========================================
 ```
 
@@ -957,8 +980,8 @@ Proje, tüm özellikleri tamamlanmış ve çalışır durumdadır:
 - ✅ Strategy Pattern Implementasyonu — Observer'lar içinde format stratejileri ile etkin
 - ✅ Metrik Toplama — `MetricsObserver` ile implemente edildi (seviye bazında sayım)
 - ✅ **Rol Bazlı Zenginleştirme** — [`RoleEnricherHandler`](consumer/handlers/role_enricher_handler.py) ile log seviyesine göre (`[DEBUG]`→SYS_YON, `[INFO]`→DEV, `[WARN]`/`[ERROR]`→GÜV) rol işaretçileri eklenir. Observer'lar yalnızca kendi rollerine ait logları çıktıya yazar (rol bazlı filtreleme).
-- ✅ **Anahtar Kelime Etiketleme (Keyword Tagging)** — [`KeywordTaggerHandler`](consumer/handlers/keyword_tagger_handler.py) ile log içeriğindeki anahtar kelimelere göre otomatik etiketleme (AUTH, FINANS, HATA, UYARI, SISTEM). Etiketler `[TAGS:AUTH,FINANS]` formatında log satırına eklenir, tüm çıktı formatlarında ve metrik raporunda görünür. [`MetricsObserver`](consumer/observer.py) etiket bazlı istatistik toplar.
-- ✅ **Gürültü Filtresi (Noise Filter)** — [`NoiseFilterHandler`](consumer/handlers/noise_filter_handler.py) ile gereksiz/tekrarlayan log satırlarının filtrelenmesi. Desen bazlı, seviye bazlı (DEBUG filtreleme) ve tekrarlayan mesaj bastırma (deduplication) olmak üzere 3 katmanlı filtreleme stratejisi. Ortam değişkenleriyle (`NOISE_FILTER_ENABLED`, `NOISE_FILTER_DEDUP_WINDOW`, `NOISE_FILTER_MAX_DUPLICATES`, `NOISE_FILTER_FILTER_DEBUG`) yapılandırılabilir.
+- ✅ **Anahtar Kelime Etiketleme (Keyword Tagging)** — [`KeywordTaggerHandler`](consumer/handlers/keyword_tagger_handler.py) ile log içeriğindeki anahtar kelimelere göre otomatik etiketleme (AUTH, FINANS, HATA, UYARI, SISTEM, GONDERICI, TRANSACTION, KRITIK, MESAJ). Etiketler `[TAGS:AUTH,FINANS]` formatında log satırına eklenir, tüm çıktı formatlarında ve metrik raporunda görünür. [`MetricsObserver`](consumer/observer.py) etiket bazlı istatistik toplar.
+- ✅ **Gürültü Filtresi (Noise Filter)** — [`NoiseFilterHandler`](consumer/handlers/noise_filter_handler.py) ile gereksiz/tekrarlayan log satırlarının filtrelenmesi. Desen bazlı, seviye bazlı (`INFO`, `WARN` filtreleme — ödev gereksinimi) ve tekrarlayan mesaj bastırma (deduplication) olmak üzere 3 katmanlı filtreleme stratejisi. Ortam değişkenleriyle (`NOISE_FILTER_ENABLED`, `NOISE_FILTER_DEDUP_WINDOW`, `NOISE_FILTER_MAX_DUPLICATES`, `NOISE_FILTER_LEVELS`) yapılandırılabilir.
 - ✅ **Stres Testi Scripti** — [`tests/stress_test.py`](tests/stress_test.py) ile 3 seviyeli (LIGHT: 1K, MEDIUM: 5K, HEAVY: 10K) yük testi. Consumer performansı, çıktı formatları ve metrik doğrulaması. JSON + TXT rapor çıktısı. Ortam değişkenleriyle (`STRESS_TEST_LEVELS`, `STRESS_TEST_QUICK`) yapılandırılabilir.
 - ✅ Docker Compose ile çalıştırma
 
@@ -989,8 +1012,8 @@ Proje, tüm özellikleri tamamlanmış ve çalışır durumdadır:
 
 | Strateji | Varsayılan | Açıklama |
 |----------|------------|----------|
-| Desen Bazlı | Kapalı (boş liste) | Belirli anahtar kelimeleri içeren logları filtreler |
-| Seviye Bazlı | Kapalı (`false`) | `[DEBUG]` loglarını toptan filtreler |
+| Desen Bazlı | Docker desenleri | Belirli anahtar kelimeleri içeren logları filtreler |
+| Seviye Bazlı | `INFO,WARN` | `[INFO]` ve `[WARN]` loglarını toptan filtreler (ödev gereksinimi) |
 | Dedup | Açık (60sn/5 tekrar) | Tekrarlayan mesajları bastırır |
 
 ### Doğrulama Sonuçları
