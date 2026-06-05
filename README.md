@@ -172,6 +172,8 @@ dockerOdev/
 │       ├── base_handler.py           # Soyut BaseLogHandler sınıfı
 │       ├── tc_kimlik_handler.py      # TC Kimlik No maskeleme (1. halka)
 │       ├── kredi_karti_handler.py    # Kredi Kartı maskeleme (2. halka)
+│       ├── iban_handler.py               # IBAN maskeleme
+│       ├── swift_handler.py              # SWIFT/BIC maskeleme
 │       ├── telefon_handler.py        # Telefon maskeleme (3. halka)
 │       ├── eposta_handler.py         # E-posta maskeleme (4. halka)
 │       └── role_enricher_handler.py  # Rol bazlı zenginleştirme (5. halka - son)
@@ -387,12 +389,14 @@ Handler'lar, Chain of Responsibility tasarım deseni ile organize edilmiştir. H
 | Sıra | Handler | İşlevi | Dosya |
 |:----:|---------|--------|-------|
 | 0. | **NoiseFilterHandler** | Gürültü filtreleme (desen/seviye/dedup) | [`noise_filter_handler.py`](consumer/handlers/noise_filter_handler.py) |
-| 1. | **TcKimlikHandler** | TC Kimlik No maskeleme (`\b[1-9]{1}[0-9]{10}\b` → `[TC_KIMLIK_MASKED]`) | [`tc_kimlik_handler.py`](consumer/handlers/tc_kimlik_handler.py) |
-| 2. | **KrediKartiHandler** | Kredi Kartı maskeleme (`\b(?:\d[ -]*?){13,16}\b` → `[KREDI_KARTI_MASKED]`) | [`kredi_karti_handler.py`](consumer/handlers/kredi_karti_handler.py) |
-| 3. | **TelefonHandler** | Telefon maskeleme (`\b0[5-7]\d{2}\s?...` → `[TELEFON_MASKED]`) | [`telefon_handler.py`](consumer/handlers/telefon_handler.py) |
-| 4. | **EpostaHandler** | E-posta maskeleme (`\b[A-Za-z0-9._%+-]+@...` → `[EPOSTA_MASKED]`) | [`eposta_handler.py`](consumer/handlers/eposta_handler.py) |
-| 5. | **KeywordTaggerHandler** | Anahtar kelime bazlı etiketleme (AUTH/FINANS/HATA/UYARI/SISTEM/GONDERICI/TRANSACTION/KRITIK/MESAJ) | [`keyword_tagger_handler.py`](consumer/handlers/keyword_tagger_handler.py) |
-| 6. | **RoleEnricherHandler** | Rol bazlı zenginleştirme (seviyeye göre işaretçi ekleme) | [`role_enricher_handler.py`](consumer/handlers/role_enricher_handler.py) |
+| 1. | **TcKimlikHandler** | TC Kimlik No maskeleme (`12xxxxxxxx1`) | [`tc_kimlik_handler.py`](consumer/handlers/tc_kimlik_handler.py) |
+| 2. | **KrediKartiHandler** | Kredi Kartı maskeleme (`5235 xxxx xxxx xxxx`) | [`kredi_karti_handler.py`](consumer/handlers/kredi_karti_handler.py) |
+| 3. | **IbanHandler** | IBAN maskeleme (`TR33 **** ... 26`) | [`iban_handler.py`](consumer/handlers/iban_handler.py) |
+| 4. | **SwiftHandler** | SWIFT/BIC maskeleme (`AKBKxxIS`) | [`swift_handler.py`](consumer/handlers/swift_handler.py) |
+| 5. | **TelefonHandler** | Telefon maskeleme (`0532 xxx xx 67`) | [`telefon_handler.py`](consumer/handlers/telefon_handler.py) |
+| 6. | **EpostaHandler** | E-posta maskeleme (`a*******z@gmail.com`) | [`eposta_handler.py`](consumer/handlers/eposta_handler.py) |
+| 7. | **KeywordTaggerHandler** | Anahtar kelime bazlı etiketleme (9 kategori) | [`keyword_tagger_handler.py`](consumer/handlers/keyword_tagger_handler.py) |
+| 8. | **RoleEnricherHandler** | Rol bazlı zenginleştirme (seviyeye göre işaretçi ekleme) | [`role_enricher_handler.py`](consumer/handlers/role_enricher_handler.py) |
 
 #### Rol İşaretçi Atama Mantığı
 
@@ -428,8 +432,18 @@ Gelen ham log satırı
 └──────────┬───────────────────────┘
            ▼
 ┌─────────────────────────────────┐
+│ IbanHandler                     │
+│ IBAN bulursa → TR33 **** ... 26 │  zincire iletir
+└──────────┬──────────────────────┘
+           ▼
+┌─────────────────────────────────┐
+│ SwiftHandler                    │
+│ SWIFT bulursa → AKBKxxIS        │  zincire iletir
+└──────────┬──────────────────────┘
+           ▼
+┌─────────────────────────────────┐
 │ TelefonHandler                  │
-│ Tel bulursa → [TELEFON_MASKED]  │  zincire iletir
+│ Tel bulursa → 0532 xxx xx 67    │  zincire iletir
 └──────────┬──────────────────────┘
            ▼
 ┌─────────────────────────────────┐
@@ -607,6 +621,8 @@ Aşağıdaki tablo, her bir hassas veri tipi için kullanılan regex pattern'ini
 | **Kredi Kartı No** | `\b(?:\d[ -]*?){13,16}\b` | `5235 xxxx xxxx xxxx` (ilk 4 hane görünür) | 13-16 hane, tireli (`4532-7891-2345-6789`), boşluklu veya bitişik |
 | **Telefon** | `\b0[5-7]\d{2}\s?\d{3}\s?\d{2}\s?\d{2}\b` | `0532 xxx xx 67` (ilk 4 + son 2 hane görünür) | 05XX ile başlayan, boşluklu (`0532 123 45 67`) veya boşluksuz |
 | **E-posta** | `\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b` | `a*******z@gmail.com` (ilk/son karakter + domain görünür) | Standart e-posta formatı (`ali.yilmaz@gmail.com`) |
+| **IBAN** | `\bTR\d{2}[ -]*(?:\d[ -]*){22}\b` | `TR33 **** **** **** **** **** 26` (ilk 4 + son 2) | TR formatı 26 karakter (`TR33 0006 ... 26`) |
+| **SWIFT/BIC** | `\b[A-Z]{6}[A-Z0-9]{2,5}\b` | `AKBKxxIS` (ilk 4 + son 2) | 8-11 karakter (`AKBKTRIS`, `ISBKTRIS`) |
 
 ### KVKK Uyum Notları
 
@@ -975,6 +991,7 @@ Proje, tüm özellikleri tamamlanmış ve çalışır durumdadır:
 - ✅ Producer log üretimi (daemon thread + watchdog)
 - ✅ Consumer kuyruk okuma ve handler zinciri
 - ✅ 4 temel KVKK veri tipinin maskelenmesi (TC, KK, Telefon, E-posta)
+- ✅ IBAN ve SWIFT/BIC kodlarının maskelenmesi
 - ✅ Observer pattern ile konsol + HTML + JSON + CSV + metrik çıktısı
 - ✅ HTML/JSON/CSV Çıktı Formatları — `HtmlLogObserver`, `JsonLogObserver`, `CsvLogObserver` ile implemente edildi
 - ✅ Strategy Pattern Implementasyonu — Observer'lar içinde format stratejileri ile etkin

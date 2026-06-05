@@ -16,6 +16,7 @@ from handlers.keyword_tagger_handler import KeywordTaggerHandler
 from handlers.role_enricher_handler import RoleEnricherHandler
 from handlers.noise_filter_handler import NoiseFilterHandler
 from handlers.iban_handler import IbanHandler
+from handlers.swift_handler import SwiftHandler
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +80,7 @@ class LogProcessor:
         tc_handler = TcKimlikHandler()
         kart_handler = KrediKartiHandler()
         iban_handler = IbanHandler()
+        swift_handler = SwiftHandler()
         tel_handler = TelefonHandler()
         eposta_handler = EpostaHandler()
         keyword_handler = KeywordTaggerHandler()
@@ -86,7 +88,8 @@ class LogProcessor:
 
         # Zinciri kur (NoiseFilterHandler olmadan)
         chain_start: BaseLogHandler = tc_handler
-        tc_handler.set_next(kart_handler).set_next(iban_handler).set_next(tel_handler).set_next(
+        tc_handler.set_next(kart_handler).set_next(iban_handler).set_next(
+            swift_handler).set_next(tel_handler).set_next(
             eposta_handler).set_next(keyword_handler).set_next(role_handler)
 
         # Gürültü filtresi etkinse zincirin basina ekle

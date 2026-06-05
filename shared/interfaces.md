@@ -98,7 +98,7 @@ class BaseLogHandler(ABC):
 | Özellik | Detay |
 |----------|-------|
 | Pattern | Chain of Responsibility |
-| Zincir Sırası | TcKimlikHandler → KrediKartiHandler → TelefonHandler → EpostaHandler |
+| Zincir Sırası | NoiseFilter → TcKimlik → KrediKarti → Iban → Swift → Telefon → Eposta → KeywordTagger → RoleEnricher |
 | Fallback | Hiçbir handler eşleşmezse log satırı değişmeden döner |
 
 ---
@@ -288,5 +288,5 @@ flowchart TD
 | Pattern | Uygulandığı Yer | Dosya(lar) | Rol |
 |---------|-----------------|------------|-----|
 | **Observer** | Dosya izleme ve log işleme bildirimi | `producer/log_event_handler.py` (Subject), `consumer/observer.py` (Observer), `consumer/log_processor.py` (Subject) | Subject dosya değişikliklerini gözlemler, Observer'lar işlenmiş log'ları alır |
-| **Chain of Responsibility** | KVKK veri maskeleme zinciri | `consumer/handlers/base_handler.py`, `consumer/handlers/tc_kimlik_handler.py`, `consumer/handlers/kredi_karti_handler.py`, `consumer/handlers/telefon_handler.py`, `consumer/handlers/eposta_handler.py` | Her handler kendi regex'ini uygular, eşleşmezse sonrakine iletir |
-| **Strategy** | Çıktı formatlama (sonraki adım) | `consumer/formatters/` (planlanan) | Rol bazlı çıktı formatı seçimi (HTML/JSON/CSV) |
+| **Chain of Responsibility** | KVKK veri maskeleme zinciri | `consumer/handlers/base_handler.py`, `tc_kimlik_handler.py`, `kredi_karti_handler.py`, `iban_handler.py`, `swift_handler.py`, `telefon_handler.py`, `eposta_handler.py`, `keyword_tagger_handler.py`, `role_enricher_handler.py` | Her handler kendi regex'ini uygular, eşleşmezse sonrakine iletir |
+| **Template Method** | Rol bazlı çıktı formatlama | `consumer/observer.py` (BaseFileObserver) | HTML/JSON/CSV format stratejileri |
