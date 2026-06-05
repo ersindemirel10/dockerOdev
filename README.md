@@ -99,7 +99,7 @@ Sistem, **Producer-Consumer** tasarım deseni üzerine inşa edilmiştir. İki a
 |---------|------|-----------|
 | **Producer Konteyneri** | Log üretir, watchdog ile dosya değişikliklerini izler, kuyruğa yazar | Python 3.11, watchdog |
 | **Consumer Konteyneri** | Kuyruktan okur, handler zinciri ile maskeler, observer'lara bildirir | Python 3.11, stdlib |
-| **Shared Volume** | Ortak dosya sistemi (raw_logs.jsonl, log_queue.txt, output/) | Docker volume (local) |
+| **Shared Volume** | Ortak dosya sistemi (raw_logs.jsonl, log_queue.txt, output/) | Docker bind mount (`./shared/logs`) |
 | **Bridge Network** | Konteynerler arası iletişim | Docker bridge network |
 | **Dosya Tabanlı Kuyruk** | Producer → Consumer veri aktarımı | `log_queue.txt` (RabbitMQ/Kafka yok) |
 
@@ -133,13 +133,13 @@ Gelen Log → [TC Handler] → [Kredi Kartı Handler] → [Telefon Handler] → 
 | **Concrete Observer'lar** | [`ConsoleObserver`](consumer/observer.py:24) (konsola `[PROCESSED]` prefix ile yazar), [`HtmlLogObserver`](consumer/observer.py:36) (`output/sys_admin/logs.html`), [`JsonLogObserver`](consumer/observer.py:95) (`output/dev/logs.json`), [`CsvLogObserver`](consumer/observer.py:146) (`output/guvenlik/logs.csv`), [`MetricsObserver`](consumer/observer.py:200) (`output/metrics/metrics.txt`) |
 | **Bildirim Akışı** | `process_line()` → `notify()` → tüm observer'ların `update()` metodu tetiklenir |
 
-### 3.3 Strategy (Strateji) — ✅ Implemente Edildi
+### 3.3 Template Method (Şablon Yöntemi) — ✅ Implemente Edildi
 
 | Özellik | Detay |
 |---------|-------|
 | **Kullanım Amacı** | Maskelenmiş log çıktılarının farklı formatlarda (HTML, JSON, CSV) dışa aktarılması |
 | **Mevcut Durum** | ✅ **Implemente Edildi** — [`HtmlLogObserver`](consumer/observer.py:36), [`JsonLogObserver`](consumer/observer.py:95), [`CsvLogObserver`](consumer/observer.py:146) ile rol bazlı çıktı formatları etkin |
-| **Uygulama** | Her bir observer kendi formatında (HTML/JSON/CSV) ve kendi çıktı dizinine (`output/sys_admin/`, `output/dev/`, `output/guvenlik/`) yazar. Observer Pattern içinde Strategy yaklaşımı uygulanmıştır. |
+| **Uygulama** | [`BaseFileObserver`](consumer/observer.py:21) soyut sınıfı `update()` template metodu ile ortak filtreleme/temizleme akışını tanımlar; her concrete observer `_process_and_write()` abstract metodunu kendi formatında (HTML/JSON/CSV) implemente eder. |
 
 ---
 
@@ -646,7 +646,7 @@ services:
       dockerfile: producer/Dockerfile
     container_name: log_producer
     volumes:
-      - shared_logs:/shared/logs
+      - ./shared/logs:/shared/logs
     environment:
       - LOG_DIR=/shared/logs
       - LOG_FILE=raw_logs.jsonl
@@ -661,7 +661,7 @@ services:
       dockerfile: consumer/Dockerfile
     container_name: log_consumer
     volumes:
-      - shared_logs:/shared/logs
+      - ./shared/logs:/shared/logs
     environment:
       - LOG_DIR=/shared/logs
       - QUEUE_FILE=/shared/logs/log_queue.txt
@@ -680,10 +680,6 @@ services:
     restart: unless-stopped
     networks:
       - log_network
-
-volumes:
-  shared_logs:
-    driver: local
 
 networks:
   log_network:
@@ -706,7 +702,7 @@ networks:
 |-----------|-------|----------|
 | **Base Image** | `python:3.11-slim` | Hafif Python 3.11 imajı |
 | **Çalışma Dizini** | `/app` | Kodların kopyalandığı dizin |
-| **Volume** | `shared_logs:/shared/logs` | Ortak log dizini |
+| **Volume** | `./shared/logs:/shared/logs` | Bind mount, ortak log dizini |
 | **Network** | `log_network` (bridge) | Konteynerler arası iletişim |
 | **Restart Policy** | `unless-stopped` | Çökme durumunda otomatik yeniden başlatma |
 | **PYTHONUNBUFFERED** | `1` | Python çıktılarının tamponsuz yazılması |
