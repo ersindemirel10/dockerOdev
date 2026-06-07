@@ -38,7 +38,7 @@ class BaseFileObserver(LogObserver):
         self._max_output_size_bytes: int = max_output_size_bytes
         self._fh: io.TextIOWrapper | None = None
         self._write_count: int = 0
-        self._buffer_flush_interval: int = 50  # Buffer flush her 50 satirda bir
+        self._buffer_flush_interval: int = 1  # Her satirda flush
         
         # Asiri buyumus dosyayi dondur, yeni dosya ac
         self._rotate_if_needed()
@@ -71,7 +71,7 @@ class BaseFileObserver(LogObserver):
         """Cikti dosyasini buffered append modunda acar."""
         if self._fh:
             self._fh.close()
-        self._fh = open(self.output_file, 'a', encoding='utf-8', buffering=8192)
+        self._fh = open(self.output_file, 'a', encoding='utf-8', buffering=1)
         self._write_count = 0
     
     def _write_header(self) -> None:
