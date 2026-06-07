@@ -555,7 +555,8 @@ class StressTestRunner:
             current_handled = current_processed + current_filtered
 
             # Stabilizasyon: yeterli log işlendi veya filtrelendi
-            enough_handled = current_handled >= target_handled * 0.99
+            # V1 toleransı (%0.1) ile aynı eşik kullanılır
+            enough_handled = current_handled >= target_handled * 0.999
 
             if enough_handled:
                 logger.debug(
