@@ -12,6 +12,7 @@ algılayıp bir kuyruk dosyasına (``log_queue.txt``) iletmekten sorumludur.
 import os
 import threading
 import logging
+import fcntl
 from typing import List
 
 from watchdog.events import FileSystemEventHandler
@@ -90,13 +91,18 @@ class LogEventHandler(FileSystemEventHandler):
 
                     if new_lines:
                         # Yeni satırları queue dosyasına append modunda yaz
+                        # flock ile cross-process koruma (consumer safe rotation ile yarışı önler)
                         with open(self.queue_file, 'a', encoding='utf-8') as queue_f:
-                            for line in new_lines:
-                                queue_f.write(line)
-                                logger.debug(
-                                    "Queue'ya yazıldı: %s",
-                                    line.rstrip('\n'),
-                                )
+                            fcntl.flock(queue_f.fileno(), fcntl.LOCK_EX)
+                            try:
+                                for line in new_lines:
+                                    queue_f.write(line)
+                                    logger.debug(
+                                        "Queue'ya yazıldı: %s",
+                                        line.rstrip('\n'),
+                                    )
+                            finally:
+                                fcntl.flock(queue_f.fileno(), fcntl.LOCK_UN)
 
                     # Okuma pozisyonunu güncelle
                     self._last_position = log_file.tell()

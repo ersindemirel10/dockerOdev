@@ -32,11 +32,13 @@ services:
       - NOISE_FILTER_ENABLED=true
       - NOISE_FILTER_DEDUP_WINDOW=60
       - NOISE_FILTER_MAX_DUPLICATES=5
-      - NOISE_FILTER_FILTER_DEBUG=false
-      - NOISE_FILTER_LEVELS=INFO,WARN
       # Stres Testi Konfigürasyonu
       - STRESS_TEST_LEVELS=LIGHT,MEDIUM,HEAVY
       - STRESS_TEST_QUICK=0
+      # Kuyruk Safe Rotation (disk şişmesini önler)
+      - MAX_QUEUE_SIZE_BYTES=10485760
+      # Çıktı Dosyası Boyut Kontrolü (50MB eşik — aşılınca .old olarak döndürülür)
+      - MAX_OUTPUT_FILE_SIZE_BYTES=52428800
     depends_on:
       - producer
     restart: unless-stopped

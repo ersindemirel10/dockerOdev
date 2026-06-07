@@ -244,6 +244,19 @@ LOG_TEMPLATES: List[str] = [
     "[ERROR] Erişim engellendi. Geçersiz token. Kullanıcı telefon: {telefon}",
 ]
 
+# Gürültü log şablonları — noise filter tarafından yakalanması beklenen Docker/sistem logları
+# Bu loglar KVKK verisi içermez; NoiseFilterHandler'ın pattern katmanı tarafından filtrelenir
+NOISE_TEMPLATES: List[str] = [
+    "[INFO] Docker healthcheck: container log_producer is healthy (status=200)",
+    "[INFO] Docker healthcheck: container log_consumer is healthy (status=200)",
+    "[INFO] Heartbeat ping from orchestrator — received at {ip}",
+    "[WARN] Container healthcheck timeout — retrying ping in 5s",
+    "[INFO] Network connect established: bridge log_network → container {ip}",
+    "[WARN] Network disconnect detected on bridge log_network — reconnecting",
+    "[INFO] Volume mount successful: /shared/logs attached to container",
+    "[INFO] Container started — image pulled successfully, ready for requests",
+]
+
 
 # =============================================================================
 # 3. LOG SATIRI ÜRETME FONKSİYONLARI (Log Line Generation)
@@ -252,34 +265,34 @@ LOG_TEMPLATES: List[str] = [
 
 def generate_log_line() -> str:
     """
-    Rastgele bir LOG_TEMPLATES şablonu seçer, placeholder'ları
-    ilgili veri üreteç fonksiyonlarıyla doldurur ve başına bir
-    timestamp ekleyerek tam bir log satırı döndürür.
+    Rastgele bir LOG_TEMPLATES veya NOISE_TEMPLATES şablonu seçer,
+    placeholder'ları ilgili veri üreteç fonksiyonlarıyla doldurur
+    ve başına bir timestamp ekleyerek tam bir log satırı döndürür.
+
+    ~%20 olasılıkla gürültü (noise) log şablonu seçilir.
+    Bu loglar NoiseFilterHandler tarafından filtrelenir.
 
     Timestamp formatı: [YYYY-AA-GG SS:DD:SS] (UTC)
 
     Returns:
         str: Zaman damgalı, verilerle doldurulmuş log satırı.
-
-    Example:
-        "[2026-05-19 19:41:00] [INFO] Kullanıcı girişi başarılı. TC: 12345678901, E-posta: ali.veli@example.com"
     """
-    # Rastgele şablon seç
-    template = random.choice(LOG_TEMPLATES)
+    if random.random() < 0.35:
+        template = random.choice(NOISE_TEMPLATES)
+        log_message = template.format(ip=random.randint(1, 254))
+    else:
+        template = random.choice(LOG_TEMPLATES)
+        log_message = template.format(
+            tc=generate_tc_kimlik(),
+            kart=generate_kredi_karti(),
+            telefon=generate_telefon(),
+            eposta=generate_eposta(),
+            iban=generate_iban(),
+            swift=generate_swift(),
+            miktar=generate_miktar(),
+            ip=random.randint(1, 254),
+        )
 
-    # Placeholder'ları doldur
-    log_message = template.format(
-        tc=generate_tc_kimlik(),
-        kart=generate_kredi_karti(),
-        telefon=generate_telefon(),
-        eposta=generate_eposta(),
-        iban=generate_iban(),
-        swift=generate_swift(),
-        miktar=generate_miktar(),
-        ip=random.randint(1, 254),
-    )
-
-    # Zaman damgası ekle
     timestamp = datetime.now().strftime("[%Y-%m-%d %H:%M:%S]")
     return f"{timestamp} {log_message}"
 

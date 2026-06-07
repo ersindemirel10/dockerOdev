@@ -37,6 +37,7 @@ import json
 import logging
 import argparse
 import subprocess
+import fcntl
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, field, asdict
@@ -113,9 +114,11 @@ class StressTestResult:
     total_injected: int = 0
     total_processed: int = 0
     total_noise_filtered: int = 0
+    injected_noise_filtered: int = 0
     processing_time_ms: float = 0.0
     throughput_logs_per_sec: float = 0.0
     filter_ratio: float = 0.0
+    injected_level_distribution: dict = field(default_factory=dict)
     level_distribution: dict = field(default_factory=dict)
     tag_distribution: dict = field(default_factory=dict)
     output_file_sizes: dict = field(default_factory=dict)
@@ -336,14 +339,16 @@ class StressTestRunner:
             baseline = self._read_current_metrics()
 
             # 3. Log'ları enjekte et (atomik yazma)
-            actual_injected = self._inject_logs(count)
+            actual_injected, injected_levels = self._inject_logs(count)
             result.total_injected = actual_injected
+            result.injected_level_distribution = injected_levels
             logger.info("Enjekte edilen: %d log", actual_injected)
 
             # 4. Consumer'ın işlemesini bekle (baseline ile)
             processed, elapsed_ms = self._wait_for_completion(
                 actual_injected,
                 baseline.get('total_processed', 0),
+                baseline.get('noise_filtered', 0),
             )
             result.processing_time_ms = elapsed_ms
 
@@ -366,9 +371,14 @@ class StressTestRunner:
                 result.avg_time_per_log_ms = round(
                     elapsed_ms / max(result.total_processed, 1), 2
                 )
+            enabled, filter_levels = self._noise_filter_config()
+            if enabled:
+                result.injected_noise_filtered = sum(
+                    injected_levels.get(lvl, 0) for lvl in filter_levels
+                )
             if actual_injected > 0:
                 result.filter_ratio = round(
-                    result.total_noise_filtered / actual_injected, 4
+                    result.injected_noise_filtered / actual_injected, 4
                 )
 
             # Seviye dağılımı (mutlak değer, baz çizgisinden fark)
@@ -417,31 +427,65 @@ class StressTestRunner:
         """Kuyruk dosyasını temizler (sıfırlar)."""
         try:
             with open(self.queue_file, 'w', encoding='utf-8') as f:
-                pass  # Truncate
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+                try:
+                    f.truncate(0)
+                finally:
+                    fcntl.flock(f.fileno(), fcntl.LOCK_UN)
             logger.debug("Kuyruk temizlendi: %s", self.queue_file)
         except FileNotFoundError:
             logger.debug("Kuyruk dosyasi bulunamadi, temizlik gerekmiyor.")
         except Exception as exc:
             logger.warning("Kuyruk temizleme hatasi: %s", exc)
 
-    def _inject_logs(self, count: int) -> int:
-        """Kuyruk dosyasına N adet log satırını ekler (append)."""
+    @staticmethod
+    def _parse_log_level(log_line: str) -> str:
+        """Log satirindaki seviye etiketini dondurur."""
+        for level in ('INFO', 'WARN', 'ERROR', 'DEBUG'):
+            if f'[{level}]' in log_line:
+                return level
+        return 'UNKNOWN'
+
+    @staticmethod
+    def _noise_filter_config() -> Tuple[bool, List[str]]:
+        """Consumer gurultu filtresi yapilandirmasini ortam degiskenlerinden okur."""
+        enabled = (
+            os.environ.get('NOISE_FILTER_ENABLED', 'true').lower() == 'true'
+        )
+        levels_raw = os.environ.get('NOISE_FILTER_LEVELS', 'INFO,WARN')
+        levels = [lvl.strip() for lvl in levels_raw.split(',') if lvl.strip()]
+        return enabled, levels
+
+    def _inject_logs(self, count: int) -> Tuple[int, Dict[str, int]]:
+        """Kuyruk dosyasina N adet log satirini ekler (append).
+
+        Returns:
+            (yazilan_satir_sayisi, enjekte_seviye_dagilimi) tuple'i.
+        """
         written = 0
+        level_counts: Dict[str, int] = {
+            'INFO': 0, 'WARN': 0, 'ERROR': 0, 'DEBUG': 0, 'UNKNOWN': 0,
+        }
         try:
             with open(self.queue_file, 'a', encoding='utf-8') as f:
-                for i in range(count):
-                    try:
-                        log_line = generate_log_line()
-                        f.write(log_line + '\n')
-                        f.flush()
-                        written += 1
-                    except Exception as exc:
-                        logger.error("Log uretim hatasi (satir %d): %s", i, exc)
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+                try:
+                    for i in range(count):
+                        try:
+                            log_line = generate_log_line()
+                            level_counts[self._parse_log_level(log_line)] += 1
+                            f.write(log_line + '\n')
+                            f.flush()
+                            written += 1
+                        except Exception as exc:
+                            logger.error("Log uretim hatasi (satir %d): %s", i, exc)
+                finally:
+                    fcntl.flock(f.fileno(), fcntl.LOCK_UN)
         except Exception as exc:
             logger.error("Kuyruga yazma hatasi: %s", exc)
 
         logger.info("Kuyruga %d/%d log eklendi (append).", written, count)
-        return written
+        return written, level_counts
 
     # ------------------------------------------------------------------
     # 2.3 İşlem Tamamlanma Bekleme
@@ -451,35 +495,36 @@ class StressTestRunner:
         self,
         total_injected: int,
         baseline_processed: int,
+        baseline_noise_filtered: int = 0,
     ) -> Tuple[int, float]:
         """Kuyruğun boşalmasını ve Consumer'ın tüm logları işlemesini bekler.
 
         Stabilizasyon mantığı:
-            1. Kuyruk dosya boyutu 0 olmalı (Consumer tüm satırları okumuş)
-            2. İşlenen log sayısı (baseline'dan farkı) >= total_injected * 0.99
-            3. 5 ardışık poll'da sayı değişmemeli
+            İşlenen + gürültü filtrelenen (baseline'dan farkı)
+            >= total_injected * 0.99
 
-        B3 düzeltmesi: ``total_injected`` ve ``baseline_processed``
-        parametreleri stabilizasyon koşuluna eklenmiştir. Artık metod
-        yalnızca kuyruk boş ve yeterli log işlenmişse tamamlandı sayar.
+        Gürültü filtresi açıkken INFO/WARN logları ``total_processed``'a
+        yazılmaz; yalnızca ``noise_filtered`` artar. Bu yüzden tamamlanma
+        koşulu her iki sayacı birlikte değerlendirir (V1 ile uyumlu).
 
         Args:
             total_injected: Enjekte edilen toplam log sayısı.
             baseline_processed: Bu seviye öncesi işlenmiş log sayısı.
+            baseline_noise_filtered: Bu seviye öncesi filtrelenmiş log sayısı.
 
         Returns:
             (işlenen_log_sayısı, geçen_süre_ms) tuple'ı.
         """
         start_time = time.time()
-        last_processed = -1
-        stable_count = 0
-        max_stable_iterations = 5
         last_log_time = 0
-        target_processed = baseline_processed + total_injected
+        baseline_handled = baseline_processed + baseline_noise_filtered
+        target_handled = baseline_handled + total_injected
 
         logger.info(
-            "Bekleniyor: total_injected=%d, baseline=%d, hedef=%d",
-            total_injected, baseline_processed, target_processed,
+            "Bekleniyor: total_injected=%d, baseline=%d "
+            "(islenen=%d, filtrelenen=%d), hedef=%d",
+            total_injected, baseline_handled,
+            baseline_processed, baseline_noise_filtered, target_handled,
         )
 
         while True:
@@ -506,24 +551,28 @@ class StressTestRunner:
             # MetricsObserver'dan güncel metrikleri oku
             metrics = self._read_current_metrics()
             current_processed = metrics.get('total_processed', 0)
+            current_filtered = metrics.get('noise_filtered', 0)
+            current_handled = current_processed + current_filtered
 
-            # Stabilizasyon: yeterli log işlenmiş
-            enough_processed = (
-                current_processed >= target_processed * 0.99
-            )
+            # Stabilizasyon: yeterli log işlendi veya filtrelendi
+            enough_handled = current_handled >= target_handled * 0.99
 
-            if enough_processed:
-                logger.debug("Islem yeterince log isledi (hedef %d).", target_processed)
+            if enough_handled:
+                logger.debug(
+                    "Islem yeterince log islendi (hedef %d).",
+                    target_handled,
+                )
                 break
 
             # İlerleme raporu (her 15 saniyede bir)
             if elapsed - last_log_time >= 15.0:
-                net = current_processed - baseline_processed
+                net = current_handled - baseline_handled
                 pct = int(net / max(total_injected, 1) * 100)
                 logger.info(
-                    "  ... bekleniyor: kuyruk=%d bayt, islenen=%d "
+                    "  ... bekleniyor: kuyruk=%d bayt, "
+                    "islenen=%d, filtrelenen=%d "
                     "(net=%d/%d=%d%%), sure=%.1fs",
-                    queue_size, current_processed,
+                    queue_size, current_processed, current_filtered,
                     net, total_injected, pct, elapsed,
                 )
                 last_log_time = elapsed
@@ -533,10 +582,11 @@ class StressTestRunner:
         elapsed_ms = (time.time() - start_time) * 1000
         final_metrics = self._read_current_metrics()
         final_processed = final_metrics.get('total_processed', 0)
+        final_filtered = final_metrics.get('noise_filtered', 0)
 
         logger.info(
-            "Bekleme tamamlandi: islenen=%d, sure=%.2fs",
-            final_processed, elapsed_ms / 1000,
+            "Bekleme tamamlandi: islenen=%d, filtrelenen=%d, sure=%.2fs",
+            final_processed, final_filtered, elapsed_ms / 1000,
         )
         return final_processed, elapsed_ms
 
@@ -790,7 +840,8 @@ class StressTestRunner:
             f"\n  [{status}] {result.level} tamamlandi: "
             f"{result.total_injected} enjekte, "
             f"{result.total_processed} islenen, "
-            f"{result.total_noise_filtered} filtrelenen, "
+            f"{result.injected_noise_filtered} filtrelenen "
+            f"(batch, %{result.filter_ratio * 100:.1f}), "
             f"{result.processing_time_ms / 1000:.1f}sn, "
             f"{result.throughput_logs_per_sec} log/sn, "
             f"dogrulama {result.validations_passed}/{result.validations_total}"
@@ -908,7 +959,11 @@ class StressTestRunner:
                 f"{result.total_processed:>8,}".replace(',', '.')
             )
             lines.append(
-                f"  Gurultu Filtrelenen: "
+                f"  Gurultu Filtrelenen (batch): "
+                f"{result.injected_noise_filtered:>7,}".replace(',', '.')
+            )
+            lines.append(
+                f"  Gurultu Filtrelenen (sistem): "
                 f"{result.total_noise_filtered:>7,}".replace(',', '.')
             )
             lines.append(
@@ -929,9 +984,21 @@ class StressTestRunner:
             )
             lines.append("")
 
-            # Seviye dağılımı
+            # Enjekte batch seviye dagilimi
+            if result.injected_level_distribution:
+                lines.append("  --- Enjekte Seviye Dagitimi ---")
+                total_inj = sum(result.injected_level_distribution.values()) or 1
+                for lev, cnt in result.injected_level_distribution.items():
+                    pct = cnt / total_inj * 100
+                    lines.append(
+                        f"  {lev:<7}: {cnt:>6,} "
+                        f"(%{pct:5.1f})".replace(',', '.')
+                    )
+                lines.append("")
+
+            # Islenen log seviye dagilimi (metrik observer)
             if result.level_distribution:
-                lines.append("  --- Seviye Dagitimi ---")
+                lines.append("  --- Islenen Seviye Dagitimi ---")
                 total_lev = sum(result.level_distribution.values()) or 1
                 for lev, cnt in result.level_distribution.items():
                     pct = cnt / total_lev * 100

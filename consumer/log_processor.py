@@ -1,6 +1,8 @@
 import os
 import time
 import logging
+import fcntl
+from contextlib import contextmanager
 from typing import List
 
 from observer import (
@@ -35,7 +37,8 @@ class LogProcessor:
                  noise_filter_enabled: bool = True,
                  noise_filter_dedup_window: int = 60,
                  noise_filter_max_duplicates: int = 5,
-                 noise_filter_levels: list[str] | None = None) -> None:
+                 noise_filter_levels: list[str] | None = None,
+                 max_queue_size_bytes: int = 10485760) -> None:
         """LogProcessor baslatilir.
 
         Args:
@@ -46,6 +49,8 @@ class LogProcessor:
             noise_filter_dedup_window: Tekrar kontrolu icin zaman penceresi (saniye).
             noise_filter_max_duplicates: Pencerede izin verilen maksimum tekrar sayisi.
             noise_filter_levels: Filtrelenecek log seviyeleri (örn: ['INFO', 'WARN']).
+            max_queue_size_bytes: Kuyruk dosyasi icin maksimum boyut esigi (bayt).
+                                  0 degerinde safe rotation devre disi kalir.
         """
         self.log_dir: str = log_dir
         self.queue_file: str = queue_file
@@ -58,18 +63,19 @@ class LogProcessor:
         self._noise_filter_handler: NoiseFilterHandler | None = None
         self._handler_chain: BaseLogHandler = self._build_handler_chain()
         self._last_position: int = 0
+        self._max_queue_size_bytes: int = max_queue_size_bytes
 
     def _build_handler_chain(self) -> BaseLogHandler:
         """Chain of Responsibility zincirini kurar.
 
         Zincir sirasi:
             NoiseFilterHandler -> TcKimlikHandler -> KrediKartiHandler ->
-            TelefonHandler -> EpostaHandler -> KeywordTaggerHandler ->
-            RoleEnricherHandler
+            IbanHandler -> SwiftHandler -> TelefonHandler -> EpostaHandler ->
+            KeywordTaggerHandler -> RoleEnricherHandler
 
         Zincir akisi:
             1. Gürültü filtreleme (NoiseFilterHandler) — gürültü ise zincir durur
-            2. KVKK veri tipleri maskelenir (TC, KK, Telefon, E-posta)
+            2. KVKK veri tipleri maskelenir (TC, KK, IBAN, SWIFT, Telefon, E-posta)
             3. Anahtar kelime bazli etiketleme yapilir (KeywordTaggerHandler)
             4. En son RoleEnricherHandler log seviyesine gore rol isaretcisi ekler
 
@@ -142,34 +148,142 @@ class LogProcessor:
         """
         return self._handler_chain.handle(log_line)
 
+    # ------------------------------------------------------------------
+    # Safe Rotation (Kuyruk Dosyasi Boyut Kontrolü)
+    # ------------------------------------------------------------------
+
+    def _should_rotate(self) -> bool:
+        """Eger kuyruk dosyasi boyutu esigi gecmisse rotation tetiklenir.
+
+        Returns:
+            ``True``: Safe rotation gerekli. ``False``: Dosya boyutu esik altinda
+            (veya rotation devre disi).
+        """
+        if self._max_queue_size_bytes <= 0:
+            return False
+        if not os.path.exists(self.queue_file):
+            return False
+        return os.path.getsize(self.queue_file) >= self._max_queue_size_bytes
+
+    @contextmanager
+    def _queue_lock(self):
+        """Cross-process flock (EXCLUSIVE) ile kuyruk dosyasini kilitler.
+
+        Producer ve stress test tarafindaki append islemleri de ayni
+        flock mekanizmasini kullandigi icin, rotation sirasinda veri
+        yarisi (race condition) onlenir.
+        """
+        lock_fd = os.open(self.queue_file, os.O_RDWR | os.O_CREAT)
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            os.close(lock_fd)
+
+    def _read_stable_tail(self) -> str:
+        """``_last_position``'dan EOF'a kadar okur, stabil boyuta ulasana kadar bekler.
+
+        Producer surekli append yaptigi icin dosya boyutu surekli buyuyebilir.
+        Bu metod, iki ardisik olcumde dosya boyutu sabitlenene kadar bekler
+        (max 5 iterasyon). Boylece dondurme sirasinda yeni yazilan veri
+        kaybolmaz.
+
+        Returns:
+            ``_last_position`` ile EOF arasindaki ham metin. Kismi satir
+            (satir sonu ``\\n`` olmadan biten) icerebilir — ``_rotate_queue``
+            tarafinda temizlenir.
+        """
+        with open(self.queue_file, 'r', encoding='utf-8') as f:
+            f.seek(self._last_position)
+            prev_size = -1
+            max_iterations = 5
+            while max_iterations > 0:
+                current_size = os.fstat(f.fileno()).st_size
+                if prev_size == current_size:
+                    break
+                prev_size = current_size
+                max_iterations -= 1
+                if max_iterations > 0:
+                    time.sleep(0.01)
+
+            f.seek(self._last_position)
+            return f.read()
+
+    def _rotate_queue(self, tail_data: str) -> None:
+        """Kuyruk dosyasini guvenli sekilde sifirlar.
+
+        Yalnizca ``\\n`` ile biten TAM satirlari dosyada birakir;
+        yarim satiri siler (veri butunlugunu korumak icin en yakin
+        tam satir sinirinda keser).
+
+        Args:
+            tail_data: ``_read_stable_tail()``'den donen, ilk okumadan
+                sonra kuyruga eklenmis olan ham kuyruk verisi.
+        """
+        # Sadece tam satirlari koru (yarim satir varsa sil)
+        if tail_data and not tail_data.endswith('\n'):
+            idx = tail_data.rfind('\n')
+            if idx != -1:
+                tail_data = tail_data[:idx + 1]
+            else:
+                tail_data = ''
+
+        with open(self.queue_file, 'w', encoding='utf-8') as f:
+            if tail_data:
+                f.write(tail_data)
+
+        self._last_position = len(tail_data.encode('utf-8')) if tail_data else 0
+
     def read_queue(self) -> List[str]:
-        """Kuyruk dosyasindan yeni satirlari okur.
-        
-        Data loss (veri kaybi) onlemek amaciyla dosya truncate edilmez, 
-        sadece son okunan pozisyon (_last_position) guncellenir.
+        """Kuyruk dosyasindan yeni satirlari okur; esik asilmissa safe rotation yapar.
+
+        Normal akis:
+            1. ``_last_position``'dan itibaren yeni satirlari oku
+            2. ``_last_position``'i guncelle
+            3. Satirlari dondur
+
+        Safe rotation akisi (dosya boyutu esigi asilmissa):
+            1-2. Normal akis
+            3. flock EXCLUSIVE al
+            4. Stabil boyut dongusu ile kuyruk kuyrugunu oku
+            5. Dosyayi sifirla
+            6. Kuyruk kuyrugunu geri yaz (sadece tam satirlar)
+            7. Flock serbest birak
+            8. Ilk okuma + kuyruk satirlarini birlestir, dondur
         """
         if not os.path.exists(self.queue_file):
             return []
 
+        # 1. Normal okuma: _last_position'dan itibaren yeni satirlari oku
         with open(self.queue_file, 'r', encoding='utf-8') as f:
-            # Dosya sonundaki guncel boyutu oku
             current_size: int = os.fstat(f.fileno()).st_size
 
-            # Eger dosya disaridan (orn. stres testi) kucultulmusse/silinmisse, pozisyonu sifirla
             if current_size < self._last_position:
                 self._last_position = 0
 
             if current_size <= self._last_position:
                 return []
 
-            # Kalan kismi oku
             f.seek(self._last_position)
-            lines: List[str] = f.readlines()
-
-            # Okuma pozisyonunu guncelle (truncate etme)
+            raw_lines: List[str] = f.readlines()
             self._last_position = f.tell()
 
-        return [line.strip() for line in lines if line.strip()]
+        lines: List[str] = [line.strip() for line in raw_lines if line.strip()]
+
+        # 2. Safe rotation: esik asildiysa
+        if not self._should_rotate():
+            return lines
+
+        tail_lines: List[str] = []
+        with self._queue_lock():
+            tail_data = self._read_stable_tail()
+            if tail_data:
+                tail_lines = [l.strip() for l in tail_data.split('\n') if l.strip()]
+                lines.extend(tail_lines)
+            self._rotate_queue(tail_data)
+
+        return lines
 
     def run(self, poll_interval: float = 1.0) -> None:
         """Ana islem dongusu.
@@ -227,6 +341,14 @@ def main() -> None:
     _levels_raw = os.environ.get('NOISE_FILTER_LEVELS', '')
     NOISE_FILTER_LEVELS = [l.strip() for l in _levels_raw.split(',') if l.strip()] if _levels_raw else None
 
+    # Kuyruk safe rotation konfigürasyonu
+    MAX_QUEUE_SIZE_BYTES = int(os.environ.get('MAX_QUEUE_SIZE_BYTES', '10485760'))
+
+    # Çıktı dosyası boyut kontrolü
+    MAX_OUTPUT_FILE_SIZE_BYTES = int(os.environ.get(
+        'MAX_OUTPUT_FILE_SIZE_BYTES', str(50 * 1024 * 1024)
+    ))
+
     # LogProcessor olustur
     processor = LogProcessor(
         LOG_DIR, QUEUE_FILE, OUTPUT_DIR,
@@ -234,14 +356,15 @@ def main() -> None:
         noise_filter_dedup_window=NOISE_FILTER_DEDUP_WINDOW,
         noise_filter_max_duplicates=NOISE_FILTER_MAX_DUPLICATES,
         noise_filter_levels=NOISE_FILTER_LEVELS,
+        max_queue_size_bytes=MAX_QUEUE_SIZE_BYTES,
     )
 
-    # Observer'lari ekle
+    # Observer'lari ekle (cikti dosyasi boyut esigi ile)
     processor.attach(ConsoleObserver())
-    processor.attach(HtmlLogObserver(OUTPUT_DIR))
-    processor.attach(JsonLogObserver(OUTPUT_DIR))
-    processor.attach(CsvLogObserver(OUTPUT_DIR))
-    processor.attach(MetricsObserver(OUTPUT_DIR))
+    processor.attach(HtmlLogObserver(OUTPUT_DIR, MAX_OUTPUT_FILE_SIZE_BYTES))
+    processor.attach(JsonLogObserver(OUTPUT_DIR, MAX_OUTPUT_FILE_SIZE_BYTES))
+    processor.attach(CsvLogObserver(OUTPUT_DIR, MAX_OUTPUT_FILE_SIZE_BYTES))
+    processor.attach(MetricsObserver(OUTPUT_DIR, MAX_OUTPUT_FILE_SIZE_BYTES))
 
     # Ana donguyu baslat
     processor.run()

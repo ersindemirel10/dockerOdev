@@ -116,11 +116,11 @@ Projede **üç** temel tasarım kalıbı kullanılmıştır:
 | **Kullanım Amacı** | Her bir hassas veri tipini (TC, KK, Telefon, E-posta) ayrı bir handler'ın işlemesi ve zincir boyunca iletmesi |
 | **Uygulama Yeri** | [`consumer/handlers/`](consumer/handlers/) dizinindeki tüm handler sınıfları |
 | **Soyut Sınıf** | [`BaseLogHandler`](consumer/handlers/base_handler.py) — `set_next()` ve `handle()` metodlarını tanımlar |
-| **Zincir Kurulumu** | [`LogProcessor._build_handler_chain()`](consumer/log_processor.py:44) — `TcKimlikHandler.set_next(KrediKartiHandler).set_next(TelefonHandler).set_next(EpostaHandler)` |
-| **Zincir Sonu** | `EpostaHandler._handle_next()` — son halka olduğu için log satırını olduğu gibi döndürür |
+| **Zincir Kurulumu** | [`LogProcessor._build_handler_chain()`](consumer/log_processor.py) — `tc_handler.set_next(kart_handler).set_next(iban_handler).set_next(swift_handler).set_next(tel_handler).set_next(eposta_handler).set_next(keyword_handler).set_next(role_handler)` |
+| **Zincir Sonu** | `RoleEnricherHandler._handle_next()` — son halka olduğu için zenginleştirilmiş log satırını zincire iletir |
 
 ```
-Gelen Log → [TC Handler] → [Kredi Kartı Handler] → [Telefon Handler] → [E-posta Handler] → Maskelenmiş Log
+Gelen Log → [NoiseFilter] → [TC] → [Kredi Kartı] → [IBAN] → [SWIFT] → [Telefon] → [E-posta] → [KeywordTagger] → [RoleEnricher] → Maskelenmiş + Zenginleştirilmiş Log
 ```
 
 ### 3.2 Observer (Gözlemci)
@@ -250,9 +250,9 @@ Sistemde toplam **23 adet** log şablonu bulunur, 4 seviyeye dağıtılmıştır
 
 | Seviye | Adet | Örnek Şablon |
 |--------|------|--------------|
-| `[INFO]` | 11 | `"Kullanıcı girişi başarılı. TC: {tc}, E-posta: {eposta}"` |
-| `[WARN]` | 6 | `"Yüksek tutarlı transfer tespit edildi. IBAN: {iban}, Miktar: {miktar} TL"` |
-| `[ERROR]` | 7 | `"404 ERROR - Sayfa bulunamadı. İstek yapan kullanıcı TC: {tc}"` |
+| `[INFO]` | 10 | `"Kullanıcı girişi başarılı. TC: {tc}, E-posta: {eposta}"` |
+| `[WARN]` | 5 | `"Yüksek tutarlı transfer tespit edildi. IBAN: {iban}, Miktar: {miktar} TL"` |
+| `[ERROR]` | 6 | `"404 ERROR - Sayfa bulunamadı. İstek yapan kullanıcı TC: {tc}"` |
 | `[DEBUG]` | 2 | `"Session oluşturuldu. Kullanıcı: {tc}, Kart son 4 hane: {kart}"` |
 
 **Log türleri:** `log`, `error`, `transaction`, `access` (erişim) — ödev gereksinimindeki 4 temel tür. Access logları erişim/IP bilgisi içerir. |
@@ -290,7 +290,7 @@ Her şablondaki `{tc}`, `{kart}`, `{telefon}`, `{eposta}` placeholder'ları `gen
 #### Sorumluluklar
 
 1. Her 1 saniyede bir `log_queue.txt` kuyruk dosyasını poll eder
-2. `read_queue()` ile yeni satırları okur ve kuyruğu truncate eder
+2. `read_queue()` ile yeni satırları okur (truncate etmez, `_last_position` ile takip eder)
 3. `process_line()` ile her satırı handler zincirinden geçirir
 4. `notify()` ile tüm kayıtlı observer'lara maskelenmiş log'u bildirir
 
@@ -309,42 +309,37 @@ Her şablondaki `{tc}`, `{kart}`, `{telefon}`, `{eposta}` placeholder'ları `gen
 class LogObserver(ABC):
     @abstractmethod
     def update(self, log_line: str) -> None: ...
+    def on_noise_filtered(self, original_line: str) -> None: ...  # gürültü filtresi hook'u
 
-class ConsoleObserver(LogObserver):
-    # Konsola [PROCESSED] prefix ile yazdırır
-    def update(self, log_line): print(f"[PROCESSED] {log_line}")
+class BaseFileObserver(LogObserver):  # Template Method: ortak rol filtreleme ve temizleme
+    ROLE_PREFIX: str = ''
+    def update(self, log_line: str):
+        if self.ROLE_PREFIX and not log_line.startswith(self.ROLE_PREFIX):
+            return  # rol filtreleme
+        clean_line = self._clean_log_line(log_line)
+        self._process_and_write(clean_line, log_line)
 
-class HtmlLogObserver(LogObserver):
-    # output/sys_admin/logs.html — HTML tablo formatında yazar
+class HtmlLogObserver(BaseFileObserver):
+    ROLE_PREFIX = '{~'  # SYS_YON (DEBUG) logları
+    # output/sys_admin/logs.html — CSS stilli HTML
+
+class JsonLogObserver(BaseFileObserver):
+    ROLE_PREFIX = '{ '   # DEV (INFO) logları
+    # output/dev/logs.json — JSON Lines (timestamp, level, tags, message)
+
+class CsvLogObserver(BaseFileObserver):
+    ROLE_PREFIX = '<'    # GUV (WARN/ERROR) logları
+    # output/guvenlik/logs.csv — CSV formatı
+
+class MetricsObserver(BaseFileObserver):
+    # output/metrics/metrics.txt — Canlı metrik raporu (tüm roller)
     def update(self, log_line):
-        with open(self.output_file, 'a') as f:
-            f.write(f'<div class="log-entry">{log_line}</div>\n')
-            f.flush()
-
-class JsonLogObserver(LogObserver):
-    # output/dev/logs.json — Her satır bir JSON objesi
-    def update(self, log_line):
-        import json
-        entry = {"timestamp": timestamp, "message": log_line, "level": level}
-        with open(self.output_file, 'a') as f:
-            f.write(json.dumps(entry, ensure_ascii=False) + '\n')
-            f.flush()
-
-class CsvLogObserver(LogObserver):
-    # output/guvenlik/logs.csv — CSV formatında (timestamp, level, message)
-    def update(self, log_line):
-        with open(self.output_file, 'a') as f:
-            f.write(f'"{timestamp}","{level}","{safe_message}"\n')
-            f.flush()
-
-class MetricsObserver(LogObserver):
-    # output/metrics/metrics.txt — Canlı metrik raporu
-    def update(self, log_line):
-        # INFO/WARN/ERROR/DEBUG sayılarını günceller ve raporu yeniden yazar
+        level = self._extract_level(log_line)
         self._counts[level] += 1
-        with open(self.metrics_file, 'w') as f:
-            f.write(f"Toplam islenen log: {total}\n")
-            ...
+        tags = self._extract_tags(log_line)
+        for tag in tags:
+            self._tag_counts[tag] += 1
+        ...
 ```
 
 Observer'lar, [`LogProcessor.run()`](consumer/log_processor.py:129) ana döngüsünde her `process_line()` çağrısı sonrası `notify()` ile tetiklenir. Böylece aynı maskelenmiş log satırı hem konsola, hem HTML dosyasına, hem JSON dosyasına, hem CSV dosyasına, hem de metrik raporuna eşzamanlı yazılır.
@@ -377,8 +372,8 @@ Observer'lar, [`LogProcessor.run()`](consumer/log_processor.py:129) ana döngüs
 2. Dosya boyutunu `_last_position` ile karşılaştır; yeni veri yoksa erken dön
 3. `_last_position`'dan itibaren oku (seek)
 4. Okunan satırları döndür
-5. Dosyayı **truncate** (sıfırla) — producer O_APPEND modunda yazdığı için güvenlidir
-6. `_last_position`'ı 0'a sıfırla
+5. Son okunan pozisyonu güncelle — **truncate edilmez**, veri kaybı önlenir
+6. Dosya dışarıdan küçültülmüşse pozisyonu sıfırla
 
 ---
 
@@ -554,7 +549,7 @@ Consumer.run() [ana döngü, 1 sn poll]
          ├─ queue dosyası var mı?
          ├─ dosya boyutu > _last_position?
          ├─ seek(_last_position) → readlines()
-         ├─ dosyayı truncate(0)
+         ├─ pozisyonu güncelle (truncate etmez)
          └─ satırları döndür
 ```
 
@@ -565,12 +560,17 @@ process_line(line)
     │
     └─ _handler_chain.handle(line)
          │
-         ├─ TcKimlikHandler.handle()     → regex ile TC ara, maskesini uygula
-         ├─ KrediKartiHandler.handle()   → regex ile KK ara, maskesini uygula
-         ├─ TelefonHandler.handle()      → regex ile telefon ara, maskesini uygula
-         └─ EpostaHandler.handle()       → regex ile e-posta ara, maskesini uygula
+         ├─ NoiseFilterHandler.handle()      → gürültü ise zincir durur, değilse devam
+         ├─ TcKimlikHandler.handle()         → regex ile TC ara, maskesini uygula
+         ├─ KrediKartiHandler.handle()       → regex ile KK ara, maskesini uygula
+         ├─ IbanHandler.handle()             → regex ile IBAN ara, maskesini uygula
+         ├─ SwiftHandler.handle()            → regex ile SWIFT ara, maskesini uygula
+         ├─ TelefonHandler.handle()          → regex ile telefon ara, maskesini uygula
+         ├─ EpostaHandler.handle()           → regex ile e-posta ara, maskesini uygula
+         ├─ KeywordTaggerHandler.handle()    → anahtar kelimelerle etiketle ([TAGS:AUTH,...])
+         └─ RoleEnricherHandler.handle()     → seviyeye göre rol işaretçisi ekle
               │
-              └─ maskelenmiş log satırı döner
+              └─ maskelenmiş + zenginleştirilmiş log satırı döner
 ```
 
 ### Adım 5: Observer'lara Bildirim
@@ -714,7 +714,6 @@ networks:
 | `NOISE_FILTER_ENABLED` | `true` | Gürültü filtresini etkinleştirir/devre dışı bırakır |
 | `NOISE_FILTER_DEDUP_WINDOW` | `60` | Tekrarlayan mesaj bastırma zaman penceresi (saniye) |
 | `NOISE_FILTER_MAX_DUPLICATES` | `5` | Pencere içinde izin verilen maksimum tekrar sayısı |
-| `NOISE_FILTER_LEVELS` | `INFO,WARN` | Filtrelenecek log seviyeleri (virgülle ayrılmış). Ödev gereksinimi: INFO, WARNING gibi önemsiz loglar filtrelenir |
 
 ### Dockerfile Detayları
 
@@ -936,7 +935,7 @@ Her satır, timestamp ve level alanlarıyla zenginleştirilmiş bir JSON objesid
 {"timestamp": "2026-05-19 21:30:27", "message": "{ [INFO] Fatura kesildi. TC: 11xxxxxxxx1, Kart: 4444 xxxx xxxx xxxx [TAGS:FINANS] }", "level": "INFO"}
 ```
 
-> **Not:** JSON çıktısı yalnızca DEV (Geliştirici) rolüne ait `[INFO]` loglarını içerir. **Ancak `NOISE_FILTER_LEVELS=INFO,WARN` ile INFO/WARN filtrelendiğinden, JSON dosyasına yalnızca gürültü filtresi devre dışı bırakıldığında veri yazılır.** `[WARN]` ve `[ERROR]` logları güvenlik rolüne aittir ve CSV çıktısında yer alır (WARN filtrelenir).
+> **Not:** JSON çıktısı yalnızca DEV (Geliştirici) rolüne ait `[INFO]` loglarını içerir. `[WARN]` ve `[ERROR]` logları güvenlik rolüne aittir ve CSV çıktısında yer alır.
 
 **CSV Çıktısı** (`output/guvenlik/logs.csv`):
 Timestamp, level ve message sütunlarından oluşan CSV formatı (CSV enjeksiyonuna karşı mesaj alanı quote içine alınır).
@@ -954,26 +953,26 @@ timestamp,level,message
 Her log satırı işlendiğinde güncellenen, canlı metrik raporu.
 
 ```
-=== Metrik Raporu (2026-05-19 21:30:27) ===
-Toplam islenen log: 22780
-  INFO : 0        (gürültü filtresi: aktif)
-  WARN : 0        (gürültü filtresi: aktif)
-  ERROR: 16250
-  DEBUG: 6530
+=== Metrik Raporu (2026-06-07 07:18:32) ===
+Toplam islenen log: 16053
+  INFO : 6911
+  WARN : 3482
+  ERROR: 4274
+  DEBUG: 1386
   DIGER: 0
-  Gurultu filtrelenen: 42285
+  Gurultu filtrelenen: 0
 --- Etiket Dagilimi ---
-  AUTH      : 3208
-  FINANS    : 6549
-  HATA      : 16262
-  UYARI     : 0
-  SISTEM    : 6530
-  GONDERICI : 125
-  TRANSACTION: 340
-  KRITIK    : 87
-  MESAJ     : 210
-  TAGSIZ    : 0
-  (Toplam etiket: 33311)
+  AUTH      : 4111
+  FINANS    : 6261
+  HATA      : 5665
+  UYARI     : 710
+  SISTEM    : 3006
+  GONDERICI : 715
+  TRANSACTION: 0
+  KRITIK    : 0
+  MESAJ     : 675
+  TAGSIZ    : 694
+  (Toplam etiket: 21837)
 ========================================
 ```
 
@@ -994,7 +993,7 @@ Proje, tüm özellikleri tamamlanmış ve çalışır durumdadır:
 - ✅ Metrik Toplama — `MetricsObserver` ile implemente edildi (seviye bazında sayım)
 - ✅ **Rol Bazlı Zenginleştirme** — [`RoleEnricherHandler`](consumer/handlers/role_enricher_handler.py) ile log seviyesine göre (`[DEBUG]`→SYS_YON, `[INFO]`→DEV, `[WARN]`/`[ERROR]`→GÜV) rol işaretçileri eklenir. Observer'lar yalnızca kendi rollerine ait logları çıktıya yazar (rol bazlı filtreleme).
 - ✅ **Anahtar Kelime Etiketleme (Keyword Tagging)** — [`KeywordTaggerHandler`](consumer/handlers/keyword_tagger_handler.py) ile log içeriğindeki anahtar kelimelere göre otomatik etiketleme (AUTH, FINANS, HATA, UYARI, SISTEM, GONDERICI, TRANSACTION, KRITIK, MESAJ). Etiketler `[TAGS:AUTH,FINANS]` formatında log satırına eklenir, tüm çıktı formatlarında ve metrik raporunda görünür. [`MetricsObserver`](consumer/observer.py) etiket bazlı istatistik toplar.
-- ✅ **Gürültü Filtresi (Noise Filter)** — [`NoiseFilterHandler`](consumer/handlers/noise_filter_handler.py) ile gereksiz/tekrarlayan log satırlarının filtrelenmesi. Desen bazlı, seviye bazlı (`INFO`, `WARN` filtreleme — ödev gereksinimi) ve tekrarlayan mesaj bastırma (deduplication) olmak üzere 3 katmanlı filtreleme stratejisi. Ortam değişkenleriyle (`NOISE_FILTER_ENABLED`, `NOISE_FILTER_DEDUP_WINDOW`, `NOISE_FILTER_MAX_DUPLICATES`, `NOISE_FILTER_LEVELS`) yapılandırılabilir.
+- ✅ **Gürültü Filtresi (Noise Filter)** — [`NoiseFilterHandler`](consumer/handlers/noise_filter_handler.py) ile gereksiz/tekrarlayan log satırlarının filtrelenmesi. Desen bazlı (Docker/sistem gürültüleri) ve tekrarlayan mesaj bastırma (deduplication) olmak üzere 2 katmanlı filtreleme stratejisi. Ortam değişkenleriyle (`NOISE_FILTER_ENABLED`, `NOISE_FILTER_DEDUP_WINDOW`, `NOISE_FILTER_MAX_DUPLICATES`) yapılandırılabilir.
 - ✅ **Stres Testi Scripti** — [`tests/stress_test.py`](tests/stress_test.py) ile 3 seviyeli (LIGHT: 1K, MEDIUM: 5K, HEAVY: 10K) yük testi. Consumer performansı, çıktı formatları ve metrik doğrulaması. JSON + TXT rapor çıktısı. Ortam değişkenleriyle (`STRESS_TEST_LEVELS`, `STRESS_TEST_QUICK`) yapılandırılabilir.
 - ✅ Docker Compose ile çalıştırma
 
@@ -1015,19 +1014,18 @@ Proje, tüm özellikleri tamamlanmış ve çalışır durumdadır:
 
 | Dosya | İşlem | Açıklama |
 |-------|-------|----------|
-| `consumer/handlers/noise_filter_handler.py` | YENİ | NoiseFilterHandler sınıfı (3 katmanlı filtreleme) |
+| `consumer/handlers/noise_filter_handler.py` | YENİ | NoiseFilterHandler sınıfı (2 katmanlı filtreleme) |
 | `consumer/log_processor.py` | DEĞİŞİKLİK | Zincire NoiseFilterHandler eklendi, boş string handling, ortam değişkeni okuma |
 | `consumer/observer.py` | DEĞİŞİKLİK | LogObserver.on_noise_filtered() hook'u, MetricsObserver filtrelenen sayacı |
-| `docker-compose.yml` | DEĞİŞİKLİK | 4 yeni ortam değişkeni eklendi |
+| `docker-compose.yml` | DEĞİŞİKLİK | 3 yeni ortam değişkeni eklendi |
 | `README.md` | DEĞİŞİKLİK | Dokümantasyon güncellendi |
 
 ### Filtreleme Stratejileri
 
 | Strateji | Varsayılan | Açıklama |
 |----------|------------|----------|
-| Desen Bazlı | Docker desenleri | Belirli anahtar kelimeleri içeren logları filtreler |
-| Seviye Bazlı | `INFO,WARN` | `[INFO]` ve `[WARN]` loglarını toptan filtreler (ödev gereksinimi) |
-| Dedup | Açık (60sn/5 tekrar) | Tekrarlayan mesajları bastırır |
+| Desen Bazlı | Docker desenleri | `healthcheck`, `ping`, `heartbeat` gibi Docker/sistem gürültülerini filtreler |
+| Dedup | Açık (60sn/5 tekrar) | Aynı mesajın 60 saniye içinde 5'ten fazla tekrarını bastırır |
 
 ### Doğrulama Sonuçları
 
